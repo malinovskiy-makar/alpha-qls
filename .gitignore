@@ -3,6 +3,14 @@ dist/
 .DS_Store
 .env
 .env.*
+*.log
+# iOS: зависимости и копия веба пересобираются командой cap sync
 ios/App/Pods/
 ios/App/App/public/
-*.log
+ios/App/App/capacitor.config.json
+ios/App/App/config.xml
+ios/DerivedData/
+ios/App/build/
+# Фото мест не публикуем в открытом репозитории (источник — Яндекс Карты)
+public/photos/
+tsconfig.tsbuildinfo
