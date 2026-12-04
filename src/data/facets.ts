@@ -20,7 +20,7 @@ function budgetOf(p: Place) {
   return n.length > 1 ? Math.round((n[0] + n[1]) / 2) : n[0]
 }
 
-/** Даты события в виде «день года»: «Сб, 12 декабря · 19:00» → [день]. null — место работает каждый день. */
+/** Даты события в виде «день года»: «Сб, 12 декабря, 19:00» → [день]. null — место работает каждый день. */
 function daysOf(p: Place, year: number): number[] | null {
   if (!p.event || /^до\s/i.test(p.event)) return null
   const doy = (d: Date) => Math.floor((d.getTime() - new Date(year, 0, 0).getTime()) / 864e5)

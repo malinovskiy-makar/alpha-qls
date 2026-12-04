@@ -6,7 +6,7 @@ import { Avatar, AvatarStack } from '../components/Avatar'
 import { Sticker } from '../components/Sticker'
 import { useBackend } from '../lib/useBackend'
 import { useNav } from '../lib/nav'
-import { celebrate, sound } from '../lib/feedback'
+import { clearConfetti, celebrate, sound } from '../lib/feedback'
 import { CATEGORY_LABEL, type Category, type Place, fromWhere } from '../data/places'
 import type { GroupPick, GroupTest } from '../lib/backend'
 import { plural } from './Feed'
@@ -107,7 +107,7 @@ export function GroupStart({ id }: { id: string }) {
 
       {step === 'wait' && <Waiting members={members} onDone={() => setStep('result')} />}
 
-      {step === 'result' && <Result picks={b.groupResult(id, deck.map((p) => p.id), yes)} title={title} />}
+      {step === 'result' && <Result picks={b.groupResult(id, deck.map((p) => p.id), yes)} title={title} members={c.members} />}
     </div>
   )
 }
@@ -201,7 +201,7 @@ function Waiting({ members, onDone }: { members: { id: string; name: string; col
   )
 }
 
-function Result({ picks, title }: { picks: GroupPick[]; title: string }) {
+function Result({ picks, title, members }: { picks: GroupPick[]; title: string; members: string[] }) {
   const nav = useNav()
   const b = useBackend()
   useEffect(() => { sound.match(); celebrate(0.5, 0.3) }, [])
@@ -244,7 +244,7 @@ function Result({ picks, title }: { picks: GroupPick[]; title: string }) {
         </div>
       )}
       <div className="cta-bottom grid-2">
-        <button className="btn red" onClick={() => nav.push({ kind: 'plan', id: best.place.id })}><Icon n="cal" s={22} /> Выбрать время</button>
+        <button className="btn red" onClick={() => { clearConfetti(); b.planWith(best.place.id, members); nav.push({ kind: 'plan', id: best.place.id }) }}><Icon n="cal" s={22} /> Выбрать время</button>
         <button className="btn light" onClick={() => nav.setTab('feed')}>Готово</button>
       </div>
     </>

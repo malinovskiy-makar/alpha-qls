@@ -29,8 +29,8 @@ const lat = (s: string) => s.toLowerCase().replace(/[а-яё]/g, (c) => TR[c] ??
 /** «Сб, 12 декабря · 19:00» → «12 дек · 19:00» — коротко для подписи на карте */
 function shortWhen(e?: string) {
   if (!e) return undefined
-  const m = e.match(/(\d{1,2})\s+([а-яё]{3})[а-яё]*(?:\s*·\s*(\d{1,2}:\d{2}))?/i)
-  if (m) return `${m[1]} ${m[2]}${m[3] ? ' · ' + m[3] : ''}`
+  const m = e.match(/(\d{1,2})\s+([а-яё]{3})[а-яё]*(?:\s*[·,]\s*(\d{1,2}:\d{2}))?/i)
+  if (m) return `${m[1]} ${m[2]}${m[3] ? ', ' + m[3] : ''}`
   return e.length > 18 ? undefined : e
 }
 
@@ -272,7 +272,7 @@ export function MapScreen({ active }: { active: boolean }) {
                   <Photo p={p} className="search-thumb" />
                   <span className="col min0 grow">
                     <b className="ellipsis">{p.name}</b>
-                    <span className="muted ellipsis">{[p.type, p.metro && `м. ${p.metro}`, p.dist].filter(Boolean).join(' · ')}</span>
+                    <span className="muted ellipsis">{[p.type, p.metro && `м. ${p.metro}`, p.dist].filter(Boolean).join(', ')}</span>
                   </span>
                   {reactions[p.id] === 'want' && <span className="search-heart"><Icon n="heart" s={14} /></span>}
                 </button>
@@ -368,7 +368,7 @@ function MapSheet({ p, liked, big, setBig, onLike, onOpen, onClose, compat, frie
           <div className="sheet-facts">
             <span><Icon n="pin" s={18} />{p.addr}</span>
             {p.hours && <span><Icon n="clock" s={18} />{p.hours}</span>}
-            {p.tags.length > 0 && <span><Icon n="spark" s={18} />{p.tags.join(' · ')}</span>}
+            {p.tags.length > 0 && <span><Icon n="spark" s={18} />{p.tags.join(', ')}</span>}
           </div>
         </motion.div>
       )}

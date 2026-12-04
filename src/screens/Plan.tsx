@@ -25,14 +25,14 @@ export function Plan({ id }: { id: string }) {
   const [sheet, setSheet] = useState<null | 'cond' | 'slot'>(null)
   if (!p) return null
   const plan = b.plan(id)
-  const friends = b.friendsWanting(id)
+  const friends = b.planFriends(id)
   const me = b.me()
   const people = [me, ...friends]
   const byId = new Map(people.map((x) => [x.id, x]))
   const best = [...plan.slots].sort((a, c) => c.votes.length - a.votes.length)[0]
   const answered = new Set(plan.slots.flatMap((s) => s.votes)).size + (plan.rsvp === 'no' ? 1 : 0)
   const agreed = plan.slots.find((s) => s.id === plan.agreed)
-  const going = plan.friends.filter((f) => f.rsvp !== 'no').length + (plan.rsvp !== 'no' ? 1 : 0)
+  const going = plan.friends.filter((f) => f.rsvp !== 'no').length + (plan.rsvp && plan.rsvp !== 'no' ? 1 : 0)
 
   const agree = () => {
     b.agree(id, best.id)

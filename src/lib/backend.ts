@@ -48,6 +48,9 @@ export interface Backend {
   /** Общие «хочу» со мной и процент совпадения вкусов */
   common(friendId: string): { places: Place[]; pct: number; cards: number }
   plan(placeId: string): Plan
+  /** Кто идёт: по умолчанию друзья из мэтча, для выбора компанией — вся компания */
+  planFriends(placeId: string): Friend[]
+  planWith(placeId: string, friendIds: string[]): void
   vote(placeId: string, slotId: string): void
   agree(placeId: string, slotId: string): void
   rsvp(placeId: string, r: Plan['rsvp'], cond?: string | null): void
@@ -88,7 +91,7 @@ type Saved = {
   prefs: Prefs
 }
 
-type SavedPlan = { mine: string[]; agreed: string | null; rsvp: Plan['rsvp']; cond?: string | null; custom?: { d: number; part: 'morning' | 'day' | 'evening' }[] }
+type SavedPlan = { people?: string[]; mine: string[]; agreed: string | null; rsvp: Plan['rsvp']; cond?: string | null; custom?: { d: number; part: 'morning' | 'day' | 'evening' }[] }
 const PART = { morning: ['утро', '10:00–13:00'], day: ['день', '13:00–17:00'], evening: ['вечер', '19:00–22:00'] } as const
 const CONDS = ['если успею с работы', 'если будет столик', 'если недорого', 'если пойдёт кто-то ещё']
 
@@ -265,9 +268,19 @@ class LocalBackend implements Backend {
     return { places, pct: Math.min(96, Math.max(34, Math.round(prior * (1 - k) + pct * k))), cards }
   }
 
+  planFriends(placeId: string): Friend[] {
+    const ids = this.s.plans[placeId]?.people
+    return ids?.length ? ids.map((id) => this.friend(id)!).filter(Boolean) : this.friendsWanting(placeId)
+  }
+
+  planWith(placeId: string, friendIds: string[]) {
+    const saved: SavedPlan = this.s.plans[placeId] ?? { mine: [], agreed: null, rsvp: null }
+    this.commit({ plans: { ...this.s.plans, [placeId]: { ...saved, people: friendIds } } })
+  }
+
   plan(placeId: string): Plan {
     const saved: SavedPlan = this.s.plans[placeId] ?? { mine: [], agreed: null, rsvp: null }
-    const friends = this.friendsWanting(placeId)
+    const friends = this.planFriends(placeId)
     const now = new Date()
     const custom = (saved.custom ?? []).map(({ d, part }) => {
       const x = new Date(now); x.setDate(now.getDate() + d)
