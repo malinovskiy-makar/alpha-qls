@@ -89,7 +89,7 @@ export default function App() {
         </main>
         <TabBar tab={tab} onTab={setTab} badge={matches.length} />
         <AnimatePresence>
-          {stamp && <StampScreen key={stamp.n} id={stamp.id} how={stamp.how} onClose={() => setStamp(null)} onPassport={() => { setStamp(null); setTab('profile') }} />}
+          {stamp && <StampScreen key={stamp.n} id={stamp.id} how={stamp.how} onClose={() => { clearConfetti(); setStamp(null) }} onPassport={() => { setStamp(null); setTab('profile') }} />}
         </AnimatePresence>
         <AnimatePresence>
           {toastText && (
