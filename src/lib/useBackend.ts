@@ -10,13 +10,7 @@ export function useBackend() {
   return backend
 }
 
-/** Места, которые хочу я и хочет хотя бы один друг. */
+/** Места, которые хочу я и хочет хотя бы один друг (свежие сверху). */
 export function useMatches() {
-  const b = useBackend()
-  const mine = b.myReactions()
-  return b
-    .places()
-    .filter((p) => mine[p.id] === 'want')
-    .map((p) => ({ place: p, friends: b.friendsWanting(p.id) }))
-    .filter((m) => m.friends.length > 0)
+  return useBackend().matches()
 }
