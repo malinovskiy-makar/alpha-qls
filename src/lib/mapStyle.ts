@@ -1,69 +1,155 @@
 import type { Feature, FeatureCollection } from 'geojson'
-// Стиль карты «графит + свечение». Векторные тайлы OpenFreeMap (OpenMapTiles, © OpenStreetMap, ODbL)
-// лежат локально в public/map, поэтому карта работает без интернета.
-import type { StyleSpecification } from 'maplibre-gl'
+// Тёмный стиль карты в духе ночного режима Яндекс Карт, в цветах бренда.
+// Векторные тайлы OpenMapTiles (© OpenStreetMap, ODbL) лежат локально в public/map: карта работает без интернета.
+// Слоёв немного и у каждого свой диапазон зума — так iPad рисует только то, что видно.
+import type { StyleSpecification, ExpressionSpecification } from 'maplibre-gl'
 
-const NAME = ['coalesce', ['get', 'name:ru'], ['get', 'name']]
+const NAME: ExpressionSpecification = ['coalesce', ['get', 'name:ru'], ['get', 'name']]
+const HALO = '#141317'
+const ROAD_W = (z: number[][]): ExpressionSpecification => ['interpolate', ['exponential', 1.55], ['zoom'], ...z.flat()] as ExpressionSpecification
 
 export function mapStyle(base: string): StyleSpecification {
   return {
     version: 8,
     glyphs: base + 'map/fonts/{fontstack}/{range}.pbf',
-    light: { anchor: 'viewport', color: '#FFF4EA', intensity: 0.5, position: [1.25, 210, 38] },
+    light: { anchor: 'map', color: '#FFF1E6', intensity: 0.38, position: [1.3, 215, 35] },
     sources: {
       omt: { type: 'vector', tiles: [base + 'map/tiles/{z}/{x}/{y}.pbf'], minzoom: 0, maxzoom: 14, attribution: '© OpenStreetMap, OpenMapTiles' },
       heat: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
-      dots: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+      places: { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, cluster: true, clusterRadius: 46, clusterMaxZoom: 13 },
+      sel: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+      hotel: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
     },
     layers: [
-      { id: 'bg', type: 'background', paint: { 'background-color': '#161415' } },
-      { id: 'res', type: 'fill', source: 'omt', 'source-layer': 'landuse', filter: ['in', ['get', 'class'], ['literal', ['residential', 'suburb', 'neighbourhood', 'commercial', 'retail']]], paint: { 'fill-color': '#1B1819' } },
-      { id: 'park', type: 'fill', source: 'omt', 'source-layer': 'landuse', filter: ['in', ['get', 'class'], ['literal', ['park', 'cemetery', 'grass', 'pitch', 'stadium']]], paint: { 'fill-color': '#142A1D' } },
-      { id: 'wood', type: 'fill', source: 'omt', 'source-layer': 'landcover', filter: ['in', ['get', 'class'], ['literal', ['wood', 'grass', 'farmland']]], paint: { 'fill-color': '#13281C', 'fill-opacity': 0.95 } },
-      { id: 'park2', type: 'fill', source: 'omt', 'source-layer': 'park', paint: { 'fill-color': '#163121', 'fill-opacity': 0.95 } },
-      { id: 'water', type: 'fill', source: 'omt', 'source-layer': 'water', paint: { 'fill-color': '#0B1D36' } },
-      { id: 'waterway', type: 'line', source: 'omt', 'source-layer': 'waterway', paint: { 'line-color': '#0B1D36', 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 1.2, 16, 7] } },
-      { id: 'bld-flat', type: 'fill', source: 'omt', 'source-layer': 'building', minzoom: 13, maxzoom: 14.6, paint: { 'fill-color': '#242224', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 13, 0, 14, 1] } },
-      { id: 'rail', type: 'line', source: 'omt', 'source-layer': 'transportation', filter: ['==', ['get', 'class'], 'rail'], paint: { 'line-color': '#2C292D', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 0.6, 16, 2.2] } },
-      { id: 'road-minor', type: 'line', source: 'omt', 'source-layer': 'transportation', minzoom: 12.5, filter: ['in', ['get', 'class'], ['literal', ['minor', 'service', 'track']]], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#2A2629', 'line-width': ['interpolate', ['exponential', 1.6], ['zoom'], 13, 0.45, 16, 4.5, 18, 11] } },
-      { id: 'road-ter', type: 'line', source: 'omt', 'source-layer': 'transportation', minzoom: 11, filter: ['in', ['get', 'class'], ['literal', ['tertiary', 'secondary']]], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#38333A', 'line-width': ['interpolate', ['exponential', 1.6], ['zoom'], 11, 0.6, 14, 2.6, 16, 9, 18, 20] } },
-      { id: 'road-pri-case', type: 'line', source: 'omt', 'source-layer': 'transportation', filter: ['in', ['get', 'class'], ['literal', ['primary', 'trunk']]], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#121011', 'line-width': ['interpolate', ['exponential', 1.6], ['zoom'], 9, 1.4, 12, 3.8, 14, 7.5, 16, 17, 18, 34] } },
-      { id: 'road-pri', type: 'line', source: 'omt', 'source-layer': 'transportation', filter: ['in', ['get', 'class'], ['literal', ['primary', 'trunk']]], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#5A545C', 'line-width': ['interpolate', ['exponential', 1.6], ['zoom'], 9, 0.8, 12, 2.4, 14, 5.2, 16, 14, 18, 30] } },
-      { id: 'road-mot', type: 'line', source: 'omt', 'source-layer': 'transportation', filter: ['==', ['get', 'class'], 'motorway'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#666068', 'line-width': ['interpolate', ['exponential', 1.6], ['zoom'], 8, 1, 12, 2.8, 14, 6, 16, 16] } },
-      // Свечение «где сегодня хотят пойти» — под объёмными домами, чтобы дома стояли в свете
+      { id: 'bg', type: 'background', paint: { 'background-color': '#18171B' } },
+      { id: 'landuse', type: 'fill', source: 'omt', 'source-layer': 'landuse', filter: ['in', ['get', 'class'], ['literal', ['residential', 'commercial', 'retail', 'industrial', 'railway']]], paint: { 'fill-color': '#1C1B20' } },
+      { id: 'green', type: 'fill', source: 'omt', 'source-layer': 'landcover', filter: ['in', ['get', 'class'], ['literal', ['wood', 'grass']]], paint: { 'fill-color': '#18291F' } },
+      { id: 'park', type: 'fill', source: 'omt', 'source-layer': 'park', paint: { 'fill-color': '#1A2E22' } },
+      { id: 'park2', type: 'fill', source: 'omt', 'source-layer': 'landuse', filter: ['in', ['get', 'class'], ['literal', ['park', 'cemetery', 'pitch', 'stadium', 'playground']]], paint: { 'fill-color': '#1A2E22' } },
+      { id: 'water', type: 'fill', source: 'omt', 'source-layer': 'water', paint: { 'fill-color': '#132A44' } },
+      { id: 'waterway', type: 'line', source: 'omt', 'source-layer': 'waterway', paint: { 'line-color': '#132A44', 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 1, 16, 6] } },
+
+      // Здания: плоские на среднем зуме, объёмные вблизи
+      { id: 'bld-flat', type: 'fill', source: 'omt', 'source-layer': 'building', minzoom: 13.5, maxzoom: 15.4, paint: { 'fill-color': '#26252B', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 13.5, 0, 14.3, 1] } },
+
+      // Дороги: ширина растёт с зумом, крупные — светлее, магистрали — тёплые, как у Яндекса ночью
+      { id: 'path', type: 'line', source: 'omt', 'source-layer': 'transportation', minzoom: 15, filter: ['==', ['get', 'class'], 'path'], paint: { 'line-color': '#2C2A31', 'line-width': 1, 'line-dasharray': [2, 1.5] } },
+      { id: 'rail', type: 'line', source: 'omt', 'source-layer': 'transportation', minzoom: 11, filter: ['==', ['get', 'class'], 'rail'], paint: { 'line-color': '#3A3740', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 0.6, 16, 2] } },
+      { id: 'road-minor', type: 'line', source: 'omt', 'source-layer': 'transportation', minzoom: 13, filter: ['in', ['get', 'class'], ['literal', ['minor', 'service']]], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#302E35', 'line-width': ROAD_W([[13, 0.5], [16, 5], [18, 12]]) } },
+      { id: 'road-sec', type: 'line', source: 'omt', 'source-layer': 'transportation', minzoom: 10.5, filter: ['in', ['get', 'class'], ['literal', ['secondary', 'tertiary']]], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#3F3C45', 'line-width': ROAD_W([[11, 0.6], [14, 3], [16, 9], [18, 20]]) } },
+      { id: 'road-pri', type: 'line', source: 'omt', 'source-layer': 'transportation', filter: ['in', ['get', 'class'], ['literal', ['primary', 'trunk']]], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#55505C', 'line-width': ROAD_W([[9, 0.8], [12, 2.4], [14, 5.5], [16, 14], [18, 30]]) } },
+      { id: 'road-mot', type: 'line', source: 'omt', 'source-layer': 'transportation', filter: ['==', ['get', 'class'], 'motorway'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#7A6A4E', 'line-width': ROAD_W([[8, 1], [12, 3], [14, 6.5], [16, 16]]) } },
+
+      // Свечение «где сегодня хотят пойти»: видно издалека и гаснет при приближении
       {
-        id: 'heat', type: 'heatmap', source: 'heat', maxzoom: 17,
+        id: 'heat', type: 'heatmap', source: 'heat', maxzoom: 15,
         paint: {
           'heatmap-weight': ['get', 'w'],
-          'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 11, 0.6, 13, 0.8, 15, 1.2],
-          'heatmap-radius': ['interpolate', ['exponential', 1.5], ['zoom'], 11, 27, 12, 37, 13, 56, 14, 92, 15.5, 170],
-          'heatmap-color': ['interpolate', ['linear'], ['heatmap-density'], 0, 'rgba(90,15,10,0)', 0.07, 'rgba(90,15,10,.32)', 0.22, 'rgba(110,18,12,.55)', 0.42, 'rgba(185,34,24,.68)', 0.62, 'rgba(239,49,36,.8)', 0.84, 'rgba(242,62,38,.84)', 0.95, 'rgba(252,112,56,.88)', 1, 'rgba(255,138,61,.92)'],
-          'heatmap-opacity': ['interpolate', ['linear'], ['zoom'], 12, 0.92, 14, 0.62, 15.5, 0.35, 16.5, 0.18],
+          'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 10, 0.55, 13, 0.85, 15, 1.1],
+          'heatmap-radius': ['interpolate', ['exponential', 1.5], ['zoom'], 10, 18, 12, 34, 13, 52, 14, 84, 15, 130],
+          'heatmap-color': ['interpolate', ['linear'], ['heatmap-density'], 0, 'rgba(90,15,10,0)', 0.08, 'rgba(90,15,10,.3)', 0.25, 'rgba(120,20,14,.52)', 0.45, 'rgba(185,34,24,.64)', 0.65, 'rgba(239,49,36,.74)', 0.88, 'rgba(250,96,50,.8)', 1, 'rgba(255,138,61,.86)'],
+          'heatmap-opacity': ['interpolate', ['linear'], ['zoom'], 11, 0.9, 13.2, 0.6, 14.2, 0.22, 15, 0],
         },
       },
+
       {
-        id: 'bld-3d', type: 'fill-extrusion', source: 'omt', 'source-layer': 'building', minzoom: 14.2,
+        id: 'bld-3d', type: 'fill-extrusion', source: 'omt', 'source-layer': 'building', minzoom: 15,
         filter: ['!=', ['get', 'hide_3d'], true],
         paint: {
-          'fill-extrusion-color': ['interpolate', ['linear'], ['coalesce', ['get', 'render_height'], 10], 0, '#292729', 30, '#312F32', 80, '#3B393D', 200, '#47454A'],
-          'fill-extrusion-height': ['interpolate', ['linear'], ['zoom'], 14.2, 0, 14.8, ['coalesce', ['get', 'render_height'], 10]],
+          'fill-extrusion-color': ['interpolate', ['linear'], ['coalesce', ['get', 'render_height'], 10], 0, '#2A292F', 25, '#312F37', 60, '#3A3841', 150, '#46434E'],
+          'fill-extrusion-height': ['interpolate', ['linear'], ['zoom'], 15, 0, 15.6, ['coalesce', ['get', 'render_height'], 10]],
           'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
-          'fill-extrusion-opacity': 0.88,
+          'fill-extrusion-opacity': 0.92,
           'fill-extrusion-vertical-gradient': true,
         },
       },
-      { id: 'dots', type: 'circle', source: 'dots', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 3, 15, 6], 'circle-color': ['get', 'c'], 'circle-stroke-color': '#121213', 'circle-stroke-width': 1.5 } },
+
+      // Подписи города
       {
-        id: 'road-label', type: 'symbol', source: 'omt', 'source-layer': 'transportation_name', minzoom: 13.5,
-        filter: ['in', ['get', 'class'], ['literal', ['primary', 'secondary', 'tertiary', 'trunk', 'minor']]],
-        layout: { 'symbol-placement': 'line', 'text-field': NAME, 'text-font': ['Noto Sans Regular'], 'text-size': ['interpolate', ['linear'], ['zoom'], 14, 10.5, 17, 13], 'text-letter-spacing': 0.02 },
-        paint: { 'text-color': '#8A848C', 'text-halo-color': '#161415', 'text-halo-width': 1.5 },
+        id: 'water-label', type: 'symbol', source: 'omt', 'source-layer': 'water_name', minzoom: 12,
+        layout: { 'text-field': NAME, 'text-font': ['Noto Sans Italic'], 'text-size': 12 },
+        paint: { 'text-color': '#4C6E96', 'text-halo-color': HALO, 'text-halo-width': 1.2 },
       },
       {
-        id: 'suburb', type: 'symbol', source: 'omt', 'source-layer': 'place', maxzoom: 14.5,
+        id: 'road-label', type: 'symbol', source: 'omt', 'source-layer': 'transportation_name', minzoom: 13,
+        filter: ['in', ['get', 'class'], ['literal', ['primary', 'secondary', 'tertiary', 'trunk', 'minor']]],
+        layout: { 'symbol-placement': 'line', 'text-field': NAME, 'text-font': ['Noto Sans Regular'], 'text-size': ['interpolate', ['linear'], ['zoom'], 13, 11, 16, 13.5, 18, 15], 'text-max-angle': 30, 'symbol-spacing': 320 },
+        paint: { 'text-color': '#A59FAB', 'text-halo-color': HALO, 'text-halo-width': 1.6 },
+      },
+      {
+        id: 'housenumber', type: 'symbol', source: 'omt', 'source-layer': 'housenumber', minzoom: 16.2,
+        layout: { 'text-field': ['get', 'housenumber'], 'text-font': ['Noto Sans Regular'], 'text-size': 11, 'text-padding': 4 },
+        paint: { 'text-color': '#77717D', 'text-halo-color': '#26252B', 'text-halo-width': 1 },
+      },
+      {
+        id: 'poi', type: 'symbol', source: 'omt', 'source-layer': 'poi', minzoom: 16,
+        filter: ['all', ['has', 'name'], ['<=', ['get', 'rank'], 24], ['!', ['in', ['get', 'class'], ['literal', ['railway', 'entrance', 'bus', 'parking', 'gate', 'lift_gate', 'atm', 'office']]]]],
+        layout: { 'icon-image': 'poi-dot', 'text-field': NAME, 'text-font': ['Noto Sans Regular'], 'text-size': 11, 'text-anchor': 'left', 'text-offset': [0.7, 0], 'text-max-width': 8, 'text-optional': true, 'symbol-sort-key': ['get', 'rank'] },
+        paint: { 'text-color': '#7D7783', 'text-halo-color': HALO, 'text-halo-width': 1.2 },
+      },
+      {
+        id: 'suburb', type: 'symbol', source: 'omt', 'source-layer': 'place', minzoom: 10.5, maxzoom: 14.6,
         filter: ['in', ['get', 'class'], ['literal', ['suburb', 'quarter', 'neighbourhood']]],
-        layout: { 'text-field': ['upcase', NAME], 'text-font': ['Noto Sans Bold'], 'text-size': ['interpolate', ['linear'], ['zoom'], 11, 9.5, 14, 11], 'text-letter-spacing': 0.12, 'text-max-width': 8 },
-        paint: { 'text-color': '#6C6670', 'text-halo-color': '#161415', 'text-halo-width': 1.5 },
+        layout: { 'text-field': ['upcase', NAME], 'text-font': ['Noto Sans Bold'], 'text-size': ['interpolate', ['linear'], ['zoom'], 11, 10, 14, 11.5], 'text-letter-spacing': 0.1, 'text-max-width': 8 },
+        paint: { 'text-color': '#67616D', 'text-halo-color': HALO, 'text-halo-width': 1.4 },
+      },
+      {
+        id: 'train', type: 'symbol', source: 'omt', 'source-layer': 'poi', minzoom: 12.5,
+        filter: ['all', ['==', ['get', 'class'], 'railway'], ['==', ['get', 'subclass'], 'station']],
+        layout: { 'icon-image': 'train', 'text-field': ['step', ['zoom'], '', 14.5, NAME], 'text-font': ['Noto Sans Regular'], 'text-size': 11.5, 'text-anchor': 'top', 'text-offset': [0, 1], 'text-optional': true, 'text-max-width': 9 },
+        paint: { 'text-color': '#B3ADB8', 'text-halo-color': HALO, 'text-halo-width': 1.4 },
+      },
+      {
+        id: 'metro', type: 'symbol', source: 'omt', 'source-layer': 'poi', minzoom: 11.5,
+        filter: ['all', ['==', ['get', 'class'], 'railway'], ['==', ['get', 'subclass'], 'subway']],
+        layout: {
+          'icon-image': 'metro', 'icon-size': ['interpolate', ['linear'], ['zoom'], 11.5, 0.75, 14, 1],
+          'text-field': ['step', ['zoom'], '', 13, NAME], 'text-font': ['Noto Sans Bold'], 'text-size': ['interpolate', ['linear'], ['zoom'], 13, 11.5, 16, 13],
+          'text-anchor': 'top', 'text-offset': [0, 0.9], 'text-optional': true, 'text-max-width': 8, 'icon-padding': 1,
+        },
+        paint: { 'text-color': '#E9E6EC', 'text-halo-color': HALO, 'text-halo-width': 1.6 },
+      },
+
+      // Наши места: кластеры издалека, пины с подписями вблизи
+      {
+        id: 'cluster', type: 'circle', source: 'places', filter: ['has', 'point_count'],
+        paint: {
+          'circle-color': '#F2F3F5',
+          'circle-radius': ['step', ['get', 'point_count'], 17, 6, 20, 15, 24, 40, 28],
+          'circle-stroke-color': '#121213', 'circle-stroke-width': 3,
+        },
+      },
+      {
+        id: 'cluster-count', type: 'symbol', source: 'places', filter: ['has', 'point_count'],
+        layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-font': ['Noto Sans Bold'], 'text-size': 15, 'text-allow-overlap': true },
+        paint: { 'text-color': '#121213' },
+      },
+      {
+        id: 'pins', type: 'symbol', source: 'places', filter: ['!', ['has', 'point_count']],
+        layout: {
+          'icon-image': ['concat', 'pin-', ['get', 'cat'], ['case', ['get', 'liked'], '-liked', '']],
+          'icon-size': ['interpolate', ['linear'], ['zoom'], 11, 0.8, 14, 1],
+          'icon-allow-overlap': true,
+          'symbol-sort-key': ['case', ['get', 'liked'], 0, ['get', 'event'], 1, 2],
+          'text-field': ['step', ['zoom'], '', 13.6, ['format', ['get', 'name'], {}, ['case', ['has', 'when'], '\n', ''], {}, ['coalesce', ['get', 'when'], ''], { 'font-scale': 0.82, 'text-color': '#FFCF99' }]],
+          'text-font': ['Noto Sans Bold'], 'text-size': 13, 'text-anchor': 'left', 'text-justify': 'left', 'text-offset': [1.35, 0],
+          'text-max-width': 10, 'text-optional': true, 'text-padding': 3,
+        },
+        paint: { 'text-color': '#F2F3F5', 'text-halo-color': '#121213', 'text-halo-width': 1.8 },
+      },
+      {
+        id: 'hotel', type: 'symbol', source: 'hotel',
+        layout: { 'icon-image': 'hotel', 'icon-allow-overlap': true, 'text-field': 'Hilton', 'text-font': ['Noto Sans Bold'], 'text-size': 13, 'text-anchor': 'left', 'text-offset': [1.4, 0], 'text-optional': true },
+        paint: { 'text-color': '#F2F3F5', 'text-halo-color': '#121213', 'text-halo-width': 1.8 },
+      },
+      {
+        id: 'sel', type: 'symbol', source: 'sel',
+        layout: {
+          'icon-image': ['get', 'img'], 'icon-anchor': 'bottom', 'icon-allow-overlap': true, 'icon-ignore-placement': true,
+          'text-field': ['get', 'name'], 'text-font': ['Noto Sans Bold'], 'text-size': 15, 'text-anchor': 'top', 'text-offset': [0, 0.4],
+          'text-allow-overlap': true, 'text-max-width': 12,
+        },
+        paint: { 'text-color': '#FFFFFF', 'text-halo-color': '#121213', 'text-halo-width': 2 },
       },
     ],
   } as StyleSpecification
@@ -80,6 +166,6 @@ export function heatData(places: { ll: [number, number] }[]) {
   ]
   const f: Feature[] = []
   for (const [x, y, n, s] of C) for (let i = 0; i < n; i++) f.push({ type: 'Feature', properties: { w: 0.6 + rnd() * 0.6 }, geometry: { type: 'Point', coordinates: [x + gauss() * s * 1.6, y + gauss() * s] } })
-  for (const p of places) for (let i = 0; i < 4; i++) f.push({ type: 'Feature', properties: { w: 0.5 + rnd() * 0.4 }, geometry: { type: 'Point', coordinates: [p.ll[0] + gauss() * 0.0012, p.ll[1] + gauss() * 0.0008] } })
+  for (const p of places) for (let i = 0; i < 3; i++) f.push({ type: 'Feature', properties: { w: 0.5 + rnd() * 0.4 }, geometry: { type: 'Point', coordinates: [p.ll[0] + gauss() * 0.0012, p.ll[1] + gauss() * 0.0008] } })
   return { type: 'FeatureCollection', features: f } as FeatureCollection
 }

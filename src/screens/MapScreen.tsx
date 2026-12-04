@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence, motion, type PanInfo } from 'motion/react'
 import * as maplibregl from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import 'maplibre-gl/dist/maplibre-gl.css'
+import type { FeatureCollection, Point } from 'geojson'
 import { Icon } from '../components/Icon'
 import { Photo } from '../components/Photo'
 import { Sticker } from '../components/Sticker'
@@ -10,66 +11,144 @@ import { useBackend } from '../lib/useBackend'
 import { useNav } from '../lib/nav'
 import { sound } from '../lib/feedback'
 import { heatData, mapStyle } from '../lib/mapStyle'
-import { CATEGORY_LABEL, HILTON, photoUrl, type Category, type Place } from '../data/places'
+import { addBaseIcons, CAT_COLOR, photoPin } from '../lib/mapIcons'
+import { CATEGORY_LABEL, HILTON, photoCount, photoUrl, type Category, type Place } from '../data/places'
 
 maplibregl.setWorkerUrl(workerUrl)
 
-const CAT_COLOR: Record<Category, string> = {
-  food: '#FFCF99', bar: '#D6F09A', coffee: '#9EDFFF', active: '#A0FAC6', culture: '#DFBFFF',
-  show: '#9EDFFF', banya: '#FFCAC7', walk: '#A0FAC6', workshop: '#FFCF99', karaoke: '#DFBFFF',
+const HOME = { center: [37.6565, 55.7712] as [number, number], zoom: 15.35, pitch: 58, bearing: -14 }
+const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] }
+
+// Поиск понимает и «коч», и «koch»: сравниваем латиницей
+const TR: Record<string, string> = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'e', ж: 'zh', з: 'z', и: 'i', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'h', ц: 'c', ч: 'ch', ш: 'sh', щ: 'sch', ъ: '', ы: 'y', ь: '', э: 'e', ю: 'yu', я: 'ya' }
+const lat = (s: string) => s.toLowerCase().replace(/[а-яё]/g, (c) => TR[c] ?? c).replace(/[^a-z0-9]+/g, ' ')
+
+/** «Сб, 12 декабря · 19:00» → «12 дек · 19:00» — коротко для подписи на карте */
+function shortWhen(e?: string) {
+  if (!e) return undefined
+  const m = e.match(/(\d{1,2})\s+([а-яё]{3})[а-яё]*(?:\s*·\s*(\d{1,2}:\d{2}))?/i)
+  if (m) return `${m[1]} ${m[2]}${m[3] ? ' · ' + m[3] : ''}`
+  return e.length > 18 ? undefined : e
 }
-const MAX_PINS = 12
 
 export function MapScreen({ active }: { active: boolean }) {
   const b = useBackend()
   const nav = useNav()
   const box = useRef<HTMLDivElement>(null)
   const map = useRef<maplibregl.Map | null>(null)
-  const markers = useRef(new Map<string, maplibregl.Marker>())
+  const ready = useRef(false)
   const flown = useRef(false)
-  const skipEase = useRef(false)
-  const ready = useRef(false) // m.loaded() ложно, пока грузятся тайлы, поэтому помним само событие load
+  const compass = useRef<HTMLSpanElement>(null)
+  const [loaded, setLoaded] = useState(false)
   const [failed, setFailed] = useState(false)
   const [sel, setSel] = useState<string | null>(null)
+  const selRef = useRef(sel)
+  selRef.current = sel
   const [cat, setCat] = useState<Category | 'liked' | null>(null)
   const [q, setQ] = useState('')
+  const [searching, setSearching] = useState(false)
   const [is3d, setIs3d] = useState(true)
+  const [sheetBig, setSheetBig] = useState(false)
+  const [far, setFar] = useState(true) // издалека видно свечение — показываем легенду
   const reactions = b.myReactions()
+  const places = b.places()
 
-  const visible = useMemo(() => {
-    const s = q.trim().toLowerCase()
-    return b.places().filter((p) =>
-      (!cat || (cat === 'liked' ? reactions[p.id] === 'want' : p.category === cat)) &&
-      (!s || p.name.toLowerCase().includes(s) || p.type.toLowerCase().includes(s)))
-  }, [b, cat, q, reactions])
+  const visible = useMemo(() => places.filter((p) => !cat || (cat === 'liked' ? reactions[p.id] === 'want' : p.category === cat)), [places, cat, reactions])
 
   const cats = useMemo(() => {
-    const set = new Set(b.places().map((p) => p.category).filter(Boolean) as Category[])
+    const set = new Set(places.map((p) => p.category).filter(Boolean) as Category[])
     return (Object.keys(CATEGORY_LABEL) as Category[]).filter((c) => set.has(c))
-  }, [b])
+  }, [places])
 
-  // Создаём карту один раз
+  const results = useMemo(() => {
+    const s = q.trim().toLowerCase()
+    if (!s) return []
+    const l = lat(s).trim()
+    const score = (p: Place) => {
+      const name = p.name.toLowerCase()
+      if (name.startsWith(s) || lat(name).startsWith(l)) return 0
+      if (name.includes(s) || lat(name).includes(l)) return 1
+      if (p.type.toLowerCase().includes(s) || (p.category && CATEGORY_LABEL[p.category].toLowerCase().includes(s))) return 2
+      if (p.tags.some((t) => t.toLowerCase().includes(s)) || (p.metro ?? '').toLowerCase().includes(s)) return 3
+      return 9
+    }
+    return places.map((p) => ({ p, k: score(p) })).filter((x) => x.k < 9).sort((a, z) => a.k - z.k).slice(0, 6).map((x) => x.p)
+  }, [places, q])
+
+  const data = useMemo<FeatureCollection>(() => ({
+    type: 'FeatureCollection',
+    features: visible.map((p) => ({
+      type: 'Feature',
+      properties: { id: p.id, cat: p.category ?? 'culture', name: p.name, liked: reactions[p.id] === 'want', event: !!p.event, ...(shortWhen(p.event) ? { when: shortWhen(p.event) } : {}) },
+      geometry: { type: 'Point', coordinates: p.ll },
+    })),
+  }), [visible, reactions])
+  const dataRef = useRef(data)
+  dataRef.current = data
+
+  // Карта создаётся один раз и живёт, пока открыто приложение
   useEffect(() => {
     if (!box.current || map.current) return
+    let m: maplibregl.Map
     try {
-      const base = new URL('./', location.href).href
-      const m = new maplibregl.Map({
-        container: box.current, style: mapStyle(base), center: HILTON, zoom: 11.8, pitch: 0, bearing: 0,
-        maxPitch: 65, minZoom: 10, maxZoom: 17.5, attributionControl: { compact: true }, fadeDuration: 150,
+      m = new maplibregl.Map({
+        container: box.current, style: mapStyle(new URL('./', location.href).href),
+        center: HILTON, zoom: 12.4, pitch: 0, bearing: 0, maxPitch: 70, minZoom: 9.5, maxZoom: 18,
+        attributionControl: { compact: true }, fadeDuration: 120, pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+        maxBounds: [[37.25, 55.55], [38.05, 55.95]],
       })
-      m.on('load', () => {
-        ready.current = true
-        ;(m.getSource('heat') as maplibregl.GeoJSONSource).setData(heatData(b.places()))
-      })
-      m.on('error', (e: maplibregl.ErrorEvent) => console.warn('map', e.error?.message))
-      map.current = m
     } catch (err) {
       console.warn('WebGL недоступен', err)
       setFailed(true)
+      return
     }
-    return () => { map.current?.remove(); map.current = null }
+    map.current = m
+    // Иконки нужны раньше, чем закончится загрузка стиля: добавляем по первому запросу
+    let icons = false
+    m.setMissingStyleImageResolver(() => { if (!icons) { icons = true; addBaseIcons(m) } })
+    m.on('load', () => {
+      if (!icons) { icons = true; addBaseIcons(m) }
+      ;(m.getSource('heat') as maplibregl.GeoJSONSource).setData(heatData(b.places()))
+      ;(m.getSource('hotel') as maplibregl.GeoJSONSource).setData({ type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: HILTON } }] })
+      ;(m.getSource('places') as maplibregl.GeoJSONSource).setData(dataRef.current)
+      ready.current = true
+      setLoaded(true)
+    })
+    // Тайлов за пределами скачанного района нет — это ожидаемо, не шумим в консоль
+    m.on('error', (e: maplibregl.ErrorEvent) => { if (!/parse the tile|Unimplemented type/.test(e.error?.message ?? '')) console.warn('map', e.error?.message) })
+
+    m.on('click', 'pins', (e) => {
+      const id = e.features?.[0]?.properties?.id
+      if (id) { sound.tap(); setSel(String(id)) }
+    })
+    m.on('click', 'cluster', async (e) => {
+      const f = e.features?.[0]
+      if (!f) return
+      const src = m.getSource('places') as maplibregl.GeoJSONSource
+      const z = await src.getClusterExpansionZoom(f.properties!.cluster_id as number)
+      m.easeTo({ center: (f.geometry as Point).coordinates as [number, number], zoom: Math.min(z + 0.3, 17), duration: 650 })
+    })
+    m.on('click', (e) => {
+      if (!m.queryRenderedFeatures(e.point, { layers: ['pins', 'cluster', 'sel'] }).length) setSel(null)
+    })
+    for (const l of ['pins', 'cluster']) {
+      m.on('mouseenter', l, () => { m.getCanvas().style.cursor = 'pointer' })
+      m.on('mouseleave', l, () => { m.getCanvas().style.cursor = '' })
+    }
+    // Компас крутим напрямую, без перерисовки React на каждом кадре
+    m.on('rotate', () => { if (compass.current) compass.current.style.transform = `rotate(${-m.getBearing()}deg)` })
+    m.on('zoomend', () => setFar(m.getZoom() < 14))
+    m.on('pitchend', () => setIs3d(m.getPitch() > 10))
+
+    return () => { m.remove(); map.current = null; ready.current = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // Данные мест: только при смене фильтра или лайка
+  useEffect(() => {
+    if (!loaded) return
+    ;(map.current?.getSource('places') as maplibregl.GeoJSONSource | undefined)?.setData(data)
+  }, [data, loaded])
 
   // Перелёт камеры при первом открытии вкладки
   useEffect(() => {
@@ -78,83 +157,47 @@ export function MapScreen({ active }: { active: boolean }) {
     m.resize()
     if (flown.current) return
     flown.current = true
-    const go = () => m.flyTo({ center: [37.6575, 55.7695], zoom: 14.6, pitch: 52, bearing: -12, duration: 2400, essential: true })
+    const go = () => m.flyTo({ ...HOME, duration: 2000, essential: true })
     if (ready.current) go(); else m.once('load', go)
   }, [active])
 
-  // Маркеры: большие фото-кружки для ближайших мест, остальные — точками
+  const selected = sel ? places.find((p) => p.id === sel) : undefined
+
+  // Выбранное место: большой пин с фото, остальные пины без него, камера доезжает до точки
   useEffect(() => {
     const m = map.current
-    if (!m) return
-    const draw = () => {
-      const c = m.getCenter()
-      const sorted = [...visible].sort((a, z) => dist(a.ll, c) - dist(z.ll, c))
-      const pins = sorted.slice(0, MAX_PINS)
-      if (sel && !pins.some((p) => p.id === sel)) { const s = visible.find((p) => p.id === sel); if (s) pins.push(s) }
-      const keep = new Set(pins.map((p) => p.id))
-      markers.current.forEach((mk, id) => { if (!keep.has(id)) { mk.remove(); markers.current.delete(id) } })
-      pins.forEach((p) => {
-        let mk = markers.current.get(p.id)
-        if (!mk) {
-          const el = document.createElement('button')
-          el.className = 'map-pin'
-          el.setAttribute('aria-label', p.name)
-          el.style.setProperty('--pin', p.category ? CAT_COLOR[p.category] : '#F2F3F5')
-          const img = document.createElement('img')
-          img.src = photoUrl(p)
-          img.alt = ''
-          img.onerror = () => { img.remove(); el.textContent = p.type.slice(0, 1) }
-          el.appendChild(img)
-          el.addEventListener('click', (e) => { e.stopPropagation(); sound.tap(); setSel(p.id) })
-          mk = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat(p.ll).addTo(m)
-          markers.current.set(p.id, mk)
-        }
-        const el = mk.getElement()
-        el.classList.toggle('on', p.id === sel)
-        el.classList.toggle('liked', reactions[p.id] === 'want')
-      })
-      const dots = sorted.slice(MAX_PINS).filter((p) => p.id !== sel)
-      const src = m.getSource('dots') as maplibregl.GeoJSONSource | undefined
-      src?.setData({
-        type: 'FeatureCollection',
-        features: dots.map((p) => ({ type: 'Feature', properties: { id: p.id, c: p.category ? CAT_COLOR[p.category] : '#F2F3F5' }, geometry: { type: 'Point', coordinates: p.ll } })),
-      })
-    }
-    if (ready.current) draw(); else m.once('load', draw)
-    m.on('moveend', draw)
-    const onDot = (e: maplibregl.MapLayerMouseEvent) => { const id = e.features?.[0]?.properties?.id; if (id) { sound.tap(); setSel(String(id)) } }
-    m.on('click', 'dots', onDot)
-    const onMap = (e: maplibregl.MapMouseEvent) => { if (!m.queryRenderedFeatures(e.point, { layers: ['dots'] }).length) setSel(null) }
-    m.on('click', onMap)
-    return () => { m.off('moveend', draw); m.off('click', 'dots', onDot); m.off('click', onMap) }
-  }, [visible, sel, reactions])
-
-  const selected = sel ? b.places().find((p) => p.id === sel) : undefined
+    if (!m || !loaded) return
+    const src = m.getSource('sel') as maplibregl.GeoJSONSource
+    m.setFilter('pins', selected ? ['all', ['!', ['has', 'point_count']], ['!=', ['get', 'id'], selected.id]] : ['!', ['has', 'point_count']])
+    if (!selected) { src.setData(EMPTY); return }
+    const cat = selected.category ?? 'culture'
+    const put = (img: string) => src.setData({ type: 'FeatureCollection', features: [{ type: 'Feature', properties: { img, name: selected.name }, geometry: { type: 'Point', coordinates: selected.ll } }] })
+    put(`pin-${cat}`)
+    photoPin(m, selected.id, photoUrl(selected), selected.category, (img) => { if (selRef.current === selected.id) put(img) })
+    const h = m.getContainer().clientHeight
+    m.easeTo({ center: selected.ll, zoom: Math.max(m.getZoom(), 15.2), offset: [0, -h * 0.14], duration: 700 })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sel, loaded])
 
   // «Показать на карте» со страницы места: сбрасываем фильтры и выделяем место
   useEffect(() => {
     if (!nav.mapFocus) return
     flown.current = true
-    skipEase.current = sel !== nav.mapFocus.id
     setCat(null); setQ(''); setSel(nav.mapFocus.id)
-    const p = b.places().find((x) => x.id === nav.mapFocus!.id)
-    const m = map.current
-    if (p && m) { const go = () => m.flyTo({ center: p.ll, zoom: 15.4, pitch: is3d ? 52 : 0, bearing: is3d ? -12 : 0, offset: [0, -120], duration: 1600 }); if (ready.current) go(); else m.once('load', go) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nav.mapFocus])
 
-  useEffect(() => {
-    if (skipEase.current) { skipEase.current = false; return }
-    if (selected && map.current) map.current.easeTo({ center: selected.ll, offset: [0, -120], duration: 600 })
-  }, [selected])
-
+  const zoomBy = (d: number) => map.current?.easeTo({ zoom: map.current.getZoom() + d, duration: 300 })
   const toggle3d = () => {
     const m = map.current
     if (!m) return
     const next = !is3d
     setIs3d(next)
-    m.easeTo({ pitch: next ? 52 : 0, bearing: next ? -12 : 0, zoom: next ? Math.max(m.getZoom(), 14.6) : m.getZoom(), duration: 900 })
+    m.easeTo({ pitch: next ? 55 : 0, bearing: next ? -14 : 0, zoom: next ? Math.max(m.getZoom(), 15) : m.getZoom(), duration: 800 })
   }
+  const north = () => map.current?.easeTo({ bearing: 0, duration: 500 })
+  const home = () => { setSel(null); map.current?.flyTo({ ...HOME, pitch: is3d ? HOME.pitch : 0, bearing: is3d ? HOME.bearing : 0, duration: 1200 }) }
+  const pick = (id: string) => { sound.tap(); setSel(id); setQ(''); setSearching(false); (document.activeElement as HTMLElement | null)?.blur() }
 
   return (
     <div className="screen map-screen">
@@ -166,30 +209,64 @@ export function MapScreen({ active }: { active: boolean }) {
       <div className="map-fade" aria-hidden="true" />
 
       <div className="map-top">
-        <label className="search">
-          <Icon n="search" s={22} />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Куда пойдём?" aria-label="Поиск места" />
-          {q && <button className="link-btn" onClick={() => setQ('')} aria-label="Очистить"><Icon n="x" s={18} /></button>}
-        </label>
-        <button className={`icon-btn glass l ${is3d ? 'on' : ''}`} aria-pressed={is3d} aria-label="Объёмная карта" onClick={toggle3d}><b>3D</b></button>
+        <div className={`search ${searching && q ? 'open' : ''}`}>
+          <label className="search-row">
+            <Icon n="search" s={22} />
+            <input value={q} onChange={(e) => setQ(e.target.value)} onFocus={() => setSearching(true)} onBlur={() => setTimeout(() => setSearching(false), 150)}
+              placeholder="Место, кухня или метро" aria-label="Поиск места" enterKeyHint="search"
+              onKeyDown={(e) => { if (e.key === 'Enter' && results[0]) pick(results[0].id); if (e.key === 'Escape') setQ('') }} />
+            {q && <button className="link-btn" onClick={() => setQ('')} aria-label="Очистить"><Icon n="x" s={18} /></button>}
+          </label>
+          {searching && q && (
+            <div className="search-results" role="listbox">
+              {results.length ? results.map((p) => (
+                <button key={p.id} className="search-item" role="option" aria-selected="false" onMouseDown={(e) => e.preventDefault()} onClick={() => pick(p.id)}>
+                  <Photo p={p} className="search-thumb" />
+                  <span className="col min0 grow">
+                    <b className="ellipsis">{p.name}</b>
+                    <span className="muted ellipsis">{[p.type, p.metro && `м. ${p.metro}`, p.dist].filter(Boolean).join(' · ')}</span>
+                  </span>
+                  {reactions[p.id] === 'want' && <span className="search-heart"><Icon n="heart" s={14} /></span>}
+                </button>
+              )) : <div className="search-empty muted">Ничего не нашлось. Попробуйте «кофе», «бар» или станцию метро.</div>}
+            </div>
+          )}
+        </div>
       </div>
+
       <div className="map-chips">
-        <button className={`chip-toggle glass ${!cat ? 'on' : ''}`} onClick={() => setCat(null)}>Все</button>
-        <button className={`chip-toggle glass ${cat === 'liked' ? 'on' : ''}`} onClick={() => setCat(cat === 'liked' ? null : 'liked')}><Icon n="heart" s={16} /> Мои «хочу»</button>
+        <button className={`chip-toggle solid ${!cat ? 'on' : ''}`} onClick={() => setCat(null)}>Все · {places.length}</button>
+        <button className={`chip-toggle solid ${cat === 'liked' ? 'on' : ''}`} onClick={() => setCat(cat === 'liked' ? null : 'liked')}><Icon n="heart" s={16} /> Мои «хочу»</button>
         {cats.map((c) => (
-          <button key={c} className={`chip-toggle glass ${cat === c ? 'on' : ''}`} onClick={() => setCat(cat === c ? null : c)}>{CATEGORY_LABEL[c]}</button>
+          <button key={c} className={`chip-toggle solid ${cat === c ? 'on' : ''}`} onClick={() => setCat(cat === c ? null : c)}>
+            <i className="chip-dot" style={{ background: CAT_COLOR[c] }} />{CATEGORY_LABEL[c]}
+          </button>
         ))}
       </div>
-      <div className="map-legend"><i />Где сегодня хотят пойти</div>
-      <button className="icon-btn glass l map-locate" aria-label="К отелю" onClick={() => map.current?.flyTo({ center: [37.6575, 55.7695], zoom: 14.6, pitch: is3d ? 52 : 0, bearing: is3d ? -12 : 0, duration: 1200 })}>
-        <Icon n="locate" s={24} />
-      </button>
 
       <AnimatePresence>
-        {selected && <MapSheet key={selected.id} p={selected} liked={reactions[selected.id] === 'want'}
+        {far && !selected && (
+          <motion.div className="map-legend" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}><i />Где сегодня хотят пойти</motion.div>
+        )}
+      </AnimatePresence>
+
+      <div className={`map-controls ${selected && sheetBig ? 'hide' : ''}`}>
+        <div className="ctrl-group">
+          <button aria-label="Приблизить" onClick={() => zoomBy(1)}><Icon n="plus" s={24} /></button>
+          <button aria-label="Отдалить" onClick={() => zoomBy(-1)}><Icon n="minus" s={24} /></button>
+        </div>
+        <button className={`ctrl ${is3d ? 'on' : ''}`} aria-pressed={is3d} aria-label="Объёмная карта" onClick={toggle3d}><b>3D</b></button>
+        <button className="ctrl" aria-label="На север" onClick={north}><span ref={compass} className="compass"><i /></span></button>
+        <button className="ctrl" aria-label="К отелю" onClick={home}><Icon n="locate" s={24} /></button>
+      </div>
+
+      <AnimatePresence>
+        {selected && <MapSheet key={selected.id} p={selected} liked={reactions[selected.id] === 'want'} big={sheetBig} setBig={setSheetBig}
+          onClose={() => setSel(null)}
           onLike={() => {
-            const mm = b.react(selected.id, reactions[selected.id] === 'want' ? null : 'want')
-            sound.want()
+            const liked = reactions[selected.id] === 'want'
+            const mm = b.react(selected.id, liked ? null : 'want')
+            if (!liked) sound.want()
             if (mm) { sound.match(); nav.toast(`Мэтч! ${mm.friends.map((f) => f.name).join(', ')} тоже хотят сюда`) }
           }}
           onOpen={() => nav.push({ kind: 'place', id: selected.id })} />}
@@ -198,32 +275,46 @@ export function MapScreen({ active }: { active: boolean }) {
   )
 }
 
-function MapSheet({ p, liked, onLike, onOpen }: { p: Place; liked: boolean; onLike: () => void; onOpen: () => void }) {
+/** Шторка места как в Яндекс Картах: превью → половина экрана → полная страница места */
+function MapSheet({ p, liked, big, setBig, onLike, onOpen, onClose }: { p: Place; liked: boolean; big: boolean; setBig: (v: boolean) => void; onLike: () => void; onOpen: () => void; onClose: () => void }) {
+  useEffect(() => () => setBig(false), [setBig])
   const routeUrl = `https://yandex.ru/maps/?rtext=~${p.ll[1]},${p.ll[0]}&rtt=mt`
+  const n = Math.min(photoCount(p), 3)
+  const onDragEnd = (_: unknown, i: PanInfo) => {
+    const up = i.offset.y < -50 || i.velocity.y < -450
+    const down = i.offset.y > 50 || i.velocity.y > 450
+    if (up) { if (big) onOpen(); else setBig(true) }
+    else if (down) { if (big) setBig(false); else onClose() }
+  }
   return (
-    <motion.section className="map-sheet" aria-label="Выбранное место"
-      initial={{ y: '110%' }} animate={{ y: 0 }} exit={{ y: '110%' }} transition={{ type: 'spring', bounce: 0.12, visualDuration: 0.38 }}>
-      <i className="sheet-handle" aria-hidden="true" />
-      <div className="row gap-18 center-y">
-        <Photo p={p} className="sheet-photo sticker-frame" />
+    <motion.section className={`map-sheet ${big ? 'big' : ''}`} aria-label="Выбранное место" layout
+      drag="y" dragConstraints={{ top: 0, bottom: 0 }} dragElastic={0.3} dragMomentum={false} onDragEnd={onDragEnd}
+      initial={{ y: '110%' }} animate={{ y: 0 }} exit={{ y: '110%' }} transition={{ type: 'spring', bounce: 0.1, visualDuration: 0.36 }}>
+      <button className="sheet-grip" aria-label={big ? 'Свернуть' : 'Развернуть'} onClick={() => setBig(!big)}><i /></button>
+      <motion.div layout="position" className="row gap-18 center-y">
+        <Photo p={p} className="sheet-photo" />
         <div className="col gap-6 grow min0">
-          <Sticker size="s" bg={p.category ? CAT_COLOR[p.category] : 'var(--lilac)'} rot={-2}>{p.type}{p.event ? ` · ${p.event}` : p.hours ? ` · ${p.hours}` : ''}</Sticker>
+          <Sticker size="s" bg={p.category ? CAT_COLOR[p.category] : 'var(--lilac)'} rot={-2}>{p.type}</Sticker>
           <b className="t-28 ellipsis">{p.name}</b>
-          <span className="muted">{[p.dist, p.price, p.tags[0]].filter(Boolean).join(' · ')}</span>
+          <span className="muted ellipsis">{[p.event, p.metro && `м. ${p.metro}`, p.dist, p.price].filter(Boolean).join(' · ')}</span>
         </div>
-      </div>
-      <div className="muted row gap-10"><Icon n="nfc" s={18} /> Штамп в паспорт района: NFC-метка на входе</div>
-      <div className="grid-3">
+      </motion.div>
+      {big && (
+        <motion.div className="col gap-16" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }}>
+          {n > 1 && <div className="sheet-photos" style={{ gridTemplateColumns: `repeat(${n}, 1fr)` }}>{Array.from({ length: n }, (_, i) => <Photo key={i} p={p} i={i + 1} className="sheet-photos-img" />)}</div>}
+          {p.about && <p className="sheet-about">{p.about}</p>}
+          <div className="sheet-facts">
+            <span><Icon n="pin" s={18} />{p.addr}</span>
+            {p.hours && <span><Icon n="clock" s={18} />{p.hours}</span>}
+            {p.tags.length > 0 && <span><Icon n="spark" s={18} />{p.tags.join(' · ')}</span>}
+          </div>
+        </motion.div>
+      )}
+      <motion.div layout="position" className="grid-3">
         <button className={`btn ${liked ? 'want-on' : 'want'}`} onClick={onLike}><Icon n="heart" s={20} /> {liked ? 'В лайках' : 'Хочу'}</button>
         <a className="btn light" href={routeUrl} target="_blank" rel="noreferrer"><Icon n="route" s={20} /> Маршрут</a>
         <button className="btn ghost" onClick={onOpen}>Подробнее</button>
-      </div>
+      </motion.div>
     </motion.section>
   )
-}
-
-function dist(a: [number, number], c: { lng: number; lat: number }) {
-  const dx = (a[0] - c.lng) * Math.cos((c.lat * Math.PI) / 180)
-  const dy = a[1] - c.lat
-  return dx * dx + dy * dy
 }
