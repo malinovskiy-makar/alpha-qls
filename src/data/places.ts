@@ -86,7 +86,7 @@ setOrigin(null)
 const mark = (ids: string[], f: (p: Place) => void) => ids.forEach((id) => { const p = PLACES.find((x) => x.id === id); if (p) f(p) })
 mark(['gum_katok', 'sandunovskie_bani', 'megobari', 'ges_2', 'munterra', 'simfoniya_rozhdestvenskogo_kino_na_krysh', 'katok_v_parke_gorkogo'], (p) => { p.partner = true })
 mark(['la_veranda', 'gum_katok', 'fillary'], (p) => { p.ad = p.name })
-mark(['simfoniya_rozhdestvenskogo_kino_na_krysh', 'zhizn_za_tsarya', 'gum_katok', 'yarmarka_grafiki_oberton', 'vladimir_kuzmin', 'gruppa_tsvety', 'shtraus_gala', 'katok', 'dali', 'sovr'], (p) => { p.big = true })
+mark(['simfoniya_rozhdestvenskogo_kino_na_krysh', 'zhizn_za_tsarya', 'gum_katok', 'gum_yarmarka', 'shchelkunchik_kremlin', 'shchelkunchik_mamt', 'vrubel_vmdpni', 'yarmarka_grafiki_oberton', 'vladimir_kuzmin', 'gruppa_tsvety', 'shtraus_gala', 'katok', 'dali', 'sovr'], (p) => { p.big = true })
 
 /** Маршрут в Яндекс Картах от отеля: пешком, если близко, иначе на транспорте */
 export const routeUrl = (p: Place) =>
