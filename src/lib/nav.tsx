@@ -18,7 +18,11 @@ export type Nav = {
   /** Открыть вкладку «Карта» и выделить место */
   showOnMap: (id: string) => void
   mapFocus: { id: string; n: number } | null
+  /** Открыть «Лайки» сразу на нужной подборке (например, «Мэтчи») */
+  openLikes: (f: LikesFilter) => void
+  likesFilter: LikesFilter
 }
+export type LikesFilter = 'all' | 'match' | 'soon' | 'events' | 'places' | 'visited' | `c:${string}`
 
 export const NavContext = createContext<Nav | null>(null)
 export function useNav() {

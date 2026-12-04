@@ -12,7 +12,7 @@ import { useNav } from '../lib/nav'
 import { sound } from '../lib/feedback'
 import { heatData, mapStyle } from '../lib/mapStyle'
 import { addBaseIcons, CAT_COLOR, selPin } from '../lib/mapIcons'
-import { CATEGORY_LABEL, HILTON, photoCount, photoUrl, type Category, type Place } from '../data/places'
+import { CATEGORY_LABEL, HILTON, photoCount, photoUrl, routeUrl, type Category, type Place } from '../data/places'
 
 maplibregl.setWorkerUrl(workerUrl)
 
@@ -314,7 +314,6 @@ export function MapScreen({ active }: { active: boolean }) {
 /** Шторка места как в Яндекс Картах: превью → половина экрана → полная страница места */
 function MapSheet({ p, liked, big, setBig, onLike, onOpen, onClose }: { p: Place; liked: boolean; big: boolean; setBig: (v: boolean) => void; onLike: () => void; onOpen: () => void; onClose: () => void }) {
   useEffect(() => () => setBig(false), [setBig])
-  const routeUrl = `https://yandex.ru/maps/?rtext=~${p.ll[1]},${p.ll[0]}&rtt=mt`
   const n = Math.min(photoCount(p), 3)
   const onDragEnd = (_: unknown, i: PanInfo) => {
     const up = i.offset.y < -50 || i.velocity.y < -450
@@ -348,7 +347,7 @@ function MapSheet({ p, liked, big, setBig, onLike, onOpen, onClose }: { p: Place
       )}
       <motion.div layout="position" className="grid-3">
         <button className={`btn ${liked ? 'want-on' : 'want'}`} onClick={onLike}><Icon n="heart" s={20} /> {liked ? 'В лайках' : 'Хочу'}</button>
-        <a className="btn light" href={routeUrl} target="_blank" rel="noreferrer"><Icon n="route" s={20} /> Маршрут</a>
+        <a className="btn light" href={routeUrl(p)} target="_blank" rel="noreferrer"><Icon n="route" s={20} /> Маршрут</a>
         <button className="btn ghost" onClick={onOpen}>Подробнее</button>
       </motion.div>
     </motion.section>

@@ -28,6 +28,10 @@ export type Place = {
   about?: string
   /** «Скоро закончится»: выставка или событие с ближайшим сроком */
   soon?: boolean
+  /** Платный показ: на карточке пометка «Реклама» и рекламодатель */
+  ad?: string
+  /** Крупное событие: на карте видно издалека и рисуется крупнее */
+  big?: boolean
 }
 
 export const HILTON: [number, number] = [37.6545, 55.7746]
@@ -51,6 +55,29 @@ const BASE: Place[] = [
 // Дополнительные места: src/data/places.extra.json (фото — в public/photos, в git не попадают).
 const extra = (EXTRA as Place[]).filter((e) => !BASE.some((b) => b.id === e.id))
 export const PLACES: Place[] = [...BASE, ...extra]
+
+/** Расстояние по прямой от отеля Hilton Moscow Leningradskaya: на демо все стоят там, геолокация не нужна */
+export function kmFromHilton(ll: [number, number]) {
+  const R = 6371, rad = Math.PI / 180
+  const dLat = (ll[1] - HILTON[1]) * rad, dLon = (ll[0] - HILTON[0]) * rad
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(HILTON[1] * rad) * Math.cos(ll[1] * rad) * Math.sin(dLon / 2) ** 2
+  return 2 * R * Math.asin(Math.sqrt(a))
+}
+export const fmtKm = (km: number) => (km < 1 ? `${Math.max(100, Math.round(km * 10) * 100)} м` : `${km.toFixed(1).replace('.', ',')} км`)
+PLACES.forEach((p) => { p.dist = fmtKm(kmFromHilton(p.ll)) })
+
+// Партнёры Альфы (кешбэк и штамп за поход), рекламные показы и крупные события. Для демо выбраны вручную.
+const mark = (ids: string[], f: (p: Place) => void) => ids.forEach((id) => { const p = PLACES.find((x) => x.id === id); if (p) f(p) })
+mark(['gum_katok', 'sandunovskie_bani', 'megobari', 'ges_2', 'munterra', 'simfoniya_rozhdestvenskogo_kino_na_krysh', 'katok_v_parke_gorkogo'], (p) => { p.partner = true })
+mark(['la_veranda', 'gum_katok', 'fillary'], (p) => { p.ad = p.name })
+mark(['simfoniya_rozhdestvenskogo_kino_na_krysh', 'zhizn_za_tsarya', 'gum_katok', 'yarmarka_grafiki_oberton', 'vladimir_kuzmin', 'gruppa_tsvety', 'shtraus_gala', 'katok', 'dali', 'sovr'], (p) => { p.big = true })
+
+/** Маршрут в Яндекс Картах от отеля: пешком, если близко, иначе на транспорте */
+export const routeUrl = (p: Place) =>
+  `https://yandex.ru/maps/?rtext=${HILTON[1]},${HILTON[0]}~${p.ll[1]},${p.ll[0]}&rtt=${kmFromHilton(p.ll) < 1.6 ? 'pd' : 'mt'}`
+/** Точка места в Яндекс Картах */
+export const yandexPlaceUrl = (p: Place) =>
+  `https://yandex.ru/maps/?ll=${p.ll[0]},${p.ll[1]}&z=17&text=${encodeURIComponent(p.name + ', ' + p.addr + ', Москва')}`
 
 // У базовых мест по 6 фото (у катка 8), как в папке alfa-photos
 BASE.forEach((p) => { p.photos ??= p.slug === 'katok_bauman' ? 8 : 6 })

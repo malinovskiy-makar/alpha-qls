@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { TabBar } from './components/TabBar'
 import { useMatches } from './lib/useBackend'
-import { NavContext, type Nav, type Route, type Tab } from './lib/nav'
+import { NavContext, type LikesFilter, type Nav, type Route, type Tab } from './lib/nav'
 import { clearConfetti } from './lib/feedback'
 import { Feed } from './screens/Feed'
 import { Likes } from './screens/Likes'
@@ -20,13 +20,16 @@ export default function App() {
   const [stack, setStack] = useState<Route[]>([])
   const [toastText, setToast] = useState<string | null>(null)
 
-  const setTab = useCallback((t: Tab) => { clearConfetti(); setStack([]); setTabState(t) }, [])
+  const [likesFilter, setLikesFilter] = useState<LikesFilter>('all')
+  const setTab = useCallback((t: Tab) => { clearConfetti(); setStack([]); setTabState(t); setLikesFilter('all') }, [])
   const push = useCallback((r: Route) => { if (r.kind !== 'plan') clearConfetti(); setStack((s) => [...s, r]) }, [])
   const back = useCallback(() => setStack((s) => s.slice(0, -1)), [])
   const toast = useCallback((t: string) => setToast(t), [])
   const [mapFocus, setMapFocus] = useState<Nav['mapFocus']>(null)
   const showOnMap = useCallback((id: string) => { setMapFocus((f) => ({ id, n: (f?.n ?? 0) + 1 })); setTab('map') }, [setTab])
-  const nav = useMemo<Nav>(() => ({ tab, setTab, push, back, toast, showOnMap, mapFocus }), [tab, setTab, push, back, toast, showOnMap, mapFocus])
+  const openLikes = useCallback((f: LikesFilter) => { setTab('likes'); setLikesFilter(f) }, [setTab])
+  const nav = useMemo<Nav>(() => ({ tab, setTab, push, back, toast, showOnMap, mapFocus, openLikes, likesFilter }),
+    [tab, setTab, push, back, toast, showOnMap, mapFocus, openLikes, likesFilter])
 
   useEffect(() => {
     if (!toastText) return

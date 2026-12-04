@@ -22,10 +22,15 @@ export interface Backend {
   friend(id: string): Friend | undefined
   companies(): Company[]
   myReactions(): Record<string, Reaction>
+  /** «Уже был»: оценки мест от 1 до 5 */
+  visits(): Record<string, number>
+  visit(placeId: string, rating: number): void
   /** Ставит реакцию. Возвращает мэтч, если он случился именно сейчас. */
   react(placeId: string, r: Reaction | null): Match | null
   /** Кто из друзей хочет место. Экраны зовут только для моих «хочу»: чужие лайки видны лишь при совпадении. */
   friendsWanting(placeId: string): Friend[]
+  /** Личная оценка совместимости с местом, 0–100: по моим свайпам и оценкам похожих мест */
+  compat(placeId: string): number
   matches(): Match[]
   /** Общие «хочу» со мной и процент совпадения вкусов */
   common(friendId: string): { places: Place[]; pct: number; cards: number }
@@ -47,12 +52,13 @@ type Saved = {
   reactions: Record<string, Reaction>
   matchedAt: Record<string, number>
   plans: Record<string, { mine: string[]; agreed: string | null; rsvp: Plan['rsvp'] }>
+  visited: Record<string, number>
   sound: boolean
   seed: number
 }
 
 const fresh = (): Saved => ({
-  name: 'Вы', reactions: {}, matchedAt: {}, plans: {}, sound: true,
+  name: 'Вы', reactions: {}, matchedAt: {}, plans: {}, visited: {}, sound: true,
   seed: Math.floor(Math.random() * 1e9),
 })
 
@@ -119,6 +125,8 @@ class LocalBackend implements Backend {
   friend(id: string) { return DEMO_FRIENDS.find((f) => f.id === id) }
   companies() { return DEMO_COMPANIES }
   myReactions() { return this.s.reactions }
+  visits() { return this.s.visited }
+  visit(placeId: string, rating: number) { this.commit({ visited: { ...this.s.visited, [placeId]: rating } }) }
 
   /**
    * Порядок колоды перемешан под устройство. Места, где будет мэтч, разложены равномерно:
@@ -140,12 +148,17 @@ class LocalBackend implements Backend {
       for (let g = 0; g < gap && miss.length; g++) ids.push(miss.shift()!)
       if (hit.length) ids.push(hit.shift()!)
     }
-    this.deckCache = { key, ids }
-    return ids
+    // Рекламные карточки встают на 3-ю, 10-ю и 18-ю позиции: на демо их видно сразу, но они не идут подряд
+    const ads = ids.filter((id) => placeById(id)?.ad)
+    const rest = ids.filter((id) => !placeById(id)?.ad)
+    ;[2, 9, 17].forEach((pos, i) => { if (ads[i]) rest.splice(Math.min(pos, rest.length), 0, ads[i]) })
+    const out = [...rest, ...ads.slice(3)]
+    this.deckCache = { key, ids: out }
+    return out
   }
 
   deck() {
-    return this.order().filter((id) => !this.s.reactions[id]).map((id) => placeById(id)!).filter(Boolean)
+    return this.order().filter((id) => !this.s.reactions[id] && !this.s.visited[id]).map((id) => placeById(id)!).filter(Boolean)
   }
 
   react(placeId: string, r: Reaction | null) {
@@ -168,6 +181,20 @@ class LocalBackend implements Backend {
   friendsWanting(placeId: string) {
     const p = placeById(placeId)
     return p ? DEMO_FRIENDS.filter((f) => friendWants(f, p)) : []
+  }
+
+  compat(placeId: string) {
+    const p = placeById(placeId)
+    if (!p) return 0
+    const seen = Object.entries(this.s.reactions).map(([id, r]) => ({ q: placeById(id), r })).filter((x) => x.q)
+    const same = seen.filter((x) => x.q!.category === p.category)
+    const yes = same.filter((x) => x.r === 'want').length
+    const no = same.filter((x) => x.r === 'nope').length
+    const rated = Object.entries(this.s.visited).map(([id, n]) => ({ q: placeById(id), n })).filter((x) => x.q?.category === p.category)
+    const bonus = rated.reduce((s, x) => s + (x.n - 3) * 4, 0)
+    const base = 62 + (hash01(this.s.seed + ':c:' + placeId) - 0.5) * 22
+    const v = base + (yes - no * 1.4) * 7 + bonus + (p.partner ? 3 : 0)
+    return Math.round(Math.min(97, Math.max(41, v)))
   }
 
   matches() {
