@@ -1,6 +1,6 @@
 // Свойства мест для быстрых чипов и фильтров: бюджет, с кем идти, с детьми, новогоднее, когда.
 // Считаются из типа, тегов, цены и описания места, а спорные случаи поправлены вручную ниже.
-import { PLACES, kmFromHilton, type Category, type Place } from './places'
+import { PLACES, kmFromOrigin, type Category, type Place } from './places'
 
 export type Who = 'solo' | 'date' | 'group'
 export type Facets = { budget: number; who: Who[]; kids: boolean; ny: boolean; free: boolean; days: number[] | null }
@@ -103,7 +103,7 @@ export function passes(p: Place, f: Filters) {
   if (f.kids && !fc.kids) return false
   if (f.when === 'today' && !onDays(fc, [today()])) return false
   if (f.when === 'weekend' && !onDays(fc, weekend())) return false
-  if (f.near && kmFromHilton(p.ll) > f.near) return false
+  if (f.near && kmFromOrigin(p.ll) > f.near) return false
   if (f.cashback && !p.partner) return false
   switch (f.quick) {
     case 'ny': return fc.ny
@@ -113,7 +113,7 @@ export function passes(p: Place, f: Filters) {
     case 'today': return onDays(fc, [today()])
     case 'events': return !!fc.days && fc.days.some((d) => d >= today() && d <= today() + 7)
     case 'free': return fc.free
-    case 'near': return kmFromHilton(p.ll) <= 1
+    case 'near': return kmFromOrigin(p.ll) <= 1
     case 'kids': return fc.kids
     case 'cashback': return !!p.partner
     default: return true

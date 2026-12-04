@@ -2,12 +2,13 @@ import { useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Photo } from '../components/Photo'
 import { Icon, type IconName } from '../components/Icon'
+import { stampDate } from '../components/StampMark'
 import { AvatarStack } from '../components/Avatar'
 import { Sticker } from '../components/Sticker'
 import { useBackend } from '../lib/useBackend'
 import { useNav } from '../lib/nav'
 import { celebrate, sound } from '../lib/feedback'
-import { CATEGORY_LABEL, photoCount, placeById, routeUrl, yandexPlaceUrl } from '../data/places'
+import { CATEGORY_LABEL, photoCount, placeById, routeUrl, yandexPlaceUrl, fromWhere } from '../data/places'
 import { facets } from '../data/facets'
 
 const WHO_LABEL = { solo: 'одному', date: 'вдвоём', group: 'компанией' } as const
@@ -22,6 +23,7 @@ export function PlaceDetail({ id }: { id: string }) {
   if (!p) return null
   const r = b.myReactions()[id]
   const rating = b.visits()[id]
+  const stamped = b.stamps().find((x) => x.id === id)
   const match = b.matches().find((m) => m.place.id === id)
   const n = photoCount(p)
   const fc = facets(p)
@@ -103,7 +105,7 @@ export function PlaceDetail({ id }: { id: string }) {
         <div className="fact-grid">
           <Fact icon="clock" title={p.event ?? p.hours ?? 'Каждый день'} text={p.event ? 'Когда' : 'Часы работы'} bg="var(--lilac)" rot={-1.2} />
           <Fact icon="wallet" title={fc.budget === 0 ? 'Бесплатно' : p.price || 'Чек уточняйте'} text="На человека" bg="var(--peach)" rot={1} />
-          <Fact icon="route" title={`${p.dist} от отеля`} text={p.metro ? `Метро ${p.metro}` : 'Пешком или на такси'} bg="var(--sky)" rot={-0.8} />
+          <Fact icon="route" title={`${p.dist} ${fromWhere()}`} text={p.metro ? `Метро ${p.metro}` : 'Пешком или на такси'} bg="var(--sky)" rot={-0.8} />
           <Fact icon="friends" title={who.length ? who.join(', ').replace(/^./, (c) => c.toUpperCase()) : 'Как удобно'} text={fc.kids ? 'Можно с детьми' : 'Лучше всего'} bg="var(--mint)" rot={1.3} />
         </div>
 
@@ -132,9 +134,16 @@ export function PlaceDetail({ id }: { id: string }) {
           <div className="alfa-perks">
             <Perk icon="nfc" title={p.partner ? 'NFC-метка на входе' : 'Штамп по оплате картой'} text="Штамп в паспорт района" />
             <Perk icon="wallet" title={p.partner ? 'Кешбэк 7%' : 'Кешбэк 1%'} text="При оплате картой Альфы" />
-            <Perk icon="flame" title="+50 опыта" text="В Alfa Pass, с другом вдвое больше" />
+            <Perk icon="flame" title="+100 опыта" text="В Alfa Pass, с Мэтч+ за поход с другом вдвое больше" />
           </div>
           {rating && <span className="muted">Вы уже были здесь и поставили {rating} из 5</span>}
+          {stamped ? (
+            <span className="stamp-have"><Icon n="stamp" s={22} /> Штамп уже в паспорте, {stampDate(stamped.at)}</span>
+          ) : (
+            <button className="btn red" onClick={() => nav.openStamp(id, p.partner ? 'nfc' : 'card')}>
+              <Icon n={p.partner ? 'nfc' : 'wallet'} s={22} /> {p.partner ? 'Приложить телефон к метке' : 'Оплатить картой и получить штамп'}
+            </button>
+          )}
         </section>
 
         <button className="btn ghost" onClick={() => nav.showOnMap(id)}><Icon n="map" s={22} /> Показать на карте</button>

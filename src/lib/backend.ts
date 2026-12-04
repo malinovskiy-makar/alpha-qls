@@ -5,8 +5,14 @@
 import { PLACES, kmFromHilton, placeById, type Category, type Place } from '../data/places'
 import { facets } from '../data/facets'
 import { DEMO_COMPANIES, DEMO_FRIENDS, type Company, type Friend } from '../data/people'
+import { districtOf } from '../data/districts'
+import { TASKS, XP, type Frame, type Stats } from '../data/pass'
 
-export type User = { id: string; name: string; color: string }
+export type User = { id: string; name: string; color: string; photo?: string | null; frame?: Frame }
+export type StampHow = 'nfc' | 'card'
+export type Stamp = { id: string; at: number; how: StampHow; with: string[] }
+export type Prefs = { frame: Frame; title: string | null; origin: 'hilton' | 'me'; push: boolean; plus: boolean }
+export type StampResult = { stamp: Stamp; fresh: boolean; xpBefore: number; xpAfter: number; gained: number }
 export type Reaction = 'want' | 'nope'
 export type Match = { place: Place; friends: Friend[]; at: number }
 export type Slot = { id: string; title: string; time: string; day: string; weekday: string; votes: string[] }
@@ -52,7 +58,16 @@ export interface Backend {
   groupDeck(companyId: string, test: GroupTest): Place[]
   /** Итог: больше всего «да» побеждает, ничья решается вкусом компании */
   groupResult(companyId: string, deck: string[], myYes: string[]): GroupPick[]
-  stamps(): string[]
+  /** Паспорт района: штампы за походы (NFC-метка или оплата картой Альфы) */
+  stamps(): Stamp[]
+  addStamp(placeId: string, how: StampHow): StampResult
+  /** Alfa Pass: опыт сезона и цифры, из которых он складывается */
+  xp(): number
+  stats(): Stats
+  avatar(): string | null
+  setAvatar(dataUrl: string | null): void
+  prefs(): Prefs
+  setPrefs(p: Partial<Prefs>): void
   sound(): boolean
   setSound(on: boolean): void
   reset(): void
@@ -68,6 +83,9 @@ type Saved = {
   visited: Record<string, number>
   sound: boolean
   seed: number
+  avatar: string | null
+  stampMap: Record<string, Omit<Stamp, 'id'>>
+  prefs: Prefs
 }
 
 type SavedPlan = { mine: string[]; agreed: string | null; rsvp: Plan['rsvp']; cond?: string | null; custom?: { d: number; part: 'morning' | 'day' | 'evening' }[] }
@@ -77,7 +95,16 @@ const CONDS = ['если успею с работы', 'если будет ст�
 const fresh = (): Saved => ({
   name: 'Вы', reactions: {}, matchedAt: {}, plans: {}, visited: {}, sound: true,
   seed: Math.floor(Math.random() * 1e9),
+  avatar: null,
+  // Демо: пара походов за первые дни сезона, чтобы паспорт не был пустым
+  stampMap: {
+    katok: { at: daysAgo(3), how: 'card', with: ['anya', 'yan'] },
+    kochegar: { at: daysAgo(2), how: 'nfc', with: ['yan'] },
+    dali: { at: daysAgo(1), how: 'card', with: [] },
+  },
+  prefs: { frame: 'snow', title: null, origin: 'hilton', push: true, plus: false },
 })
+function daysAgo(n: number) { const d = new Date(); d.setDate(d.getDate() - n); d.setHours(19, 30, 0, 0); return d.getTime() }
 
 /** Детерминированное число 0…1 из строки (FNV-1a) */
 function hash01(s: string) {
@@ -124,7 +151,7 @@ class LocalBackend implements Backend {
     let s = fresh()
     try {
       const raw = localStorage.getItem(KEY)
-      if (raw) s = { ...s, ...JSON.parse(raw) }
+      if (raw) { const o = JSON.parse(raw); s = { ...s, ...o, prefs: { ...s.prefs, ...(o.prefs ?? {}) } } }
     } catch { /* пустое хранилище */ }
     this.s = s
   }
@@ -135,7 +162,7 @@ class LocalBackend implements Backend {
     this.listeners.forEach((l) => l())
   }
 
-  me(): User { return { id: 'me', name: this.s.name, color: '#F2F3F5' } }
+  me(): User { return { id: 'me', name: this.s.name, color: '#F2F3F5', photo: this.s.avatar, frame: this.s.prefs.frame } }
   setName(name: string) { this.commit({ name: name.trim() || 'Вы' }) }
   places() { return PLACES }
   friends() { return DEMO_FRIENDS }
@@ -318,10 +345,50 @@ class LocalBackend implements Backend {
     }).sort((a, z) => z.score - a.score).slice(0, 4)
   }
 
-  stamps() { return ['katok', 'kochegar', 'dali'] }
+  stamps(): Stamp[] {
+    return Object.entries(this.s.stampMap).map(([id, v]) => ({ id, ...v })).filter((x) => placeById(x.id)).sort((a, z) => a.at - z.at)
+  }
+
+  addStamp(placeId: string, how: StampHow): StampResult {
+    const xpBefore = this.xp()
+    const had = this.s.stampMap[placeId]
+    if (had) return { stamp: { id: placeId, ...had }, fresh: false, xpBefore, xpAfter: xpBefore, gained: 0 }
+    // Кто был рядом: друзья, у которых это место в мэтче со мной
+    const withF = this.friendsWanting(placeId).map((f) => f.id)
+    const rec = { at: Date.now(), how, with: withF }
+    this.commit({ stampMap: { ...this.s.stampMap, [placeId]: rec } })
+    const xpAfter = this.xp()
+    return { stamp: { id: placeId, ...rec }, fresh: true, xpBefore, xpAfter, gained: xpAfter - xpBefore }
+  }
+
+  stats(): Stats {
+    const st = this.stamps()
+    const places = st.map((x) => placeById(x.id)!)
+    return {
+      stamps: st.length,
+      partnerStamps: places.filter((p) => p.partner).length,
+      districts: new Set(places.map((p) => districtOf(p).id)).size,
+      matches: this.matches().length,
+      visits: Object.keys(this.s.visited).length,
+      wants: Object.values(this.s.reactions).filter((r) => r === 'want').length,
+      withCompany: st.filter((x) => x.id === 'gum_katok' && x.with.length >= 2).length,
+    }
+  }
+
+  xp() {
+    const s = this.stats()
+    const friendStamps = this.stamps().filter((x) => x.with.length).length
+    const base = s.stamps * XP.stamp + (this.s.prefs.plus ? friendStamps * XP.stamp : 0) + s.matches * XP.match + s.visits * XP.visit + s.wants * XP.want
+    return base + TASKS.filter((t) => t.of(s) >= t.goal).reduce((a, t) => a + t.xp, 0)
+  }
+
+  avatar() { return this.s.avatar }
+  setAvatar(dataUrl: string | null) { this.commit({ avatar: dataUrl }) }
+  prefs() { return this.s.prefs }
+  setPrefs(p: Partial<Prefs>) { this.commit({ prefs: { ...this.s.prefs, ...p } }) }
   sound() { return this.s.sound }
   setSound(on: boolean) { this.commit({ sound: on }) }
-  reset() { this.deckCache = null; this.commit({ ...fresh(), name: this.s.name, sound: this.s.sound }) }
+  reset() { this.deckCache = null; this.commit({ ...fresh(), name: this.s.name, sound: this.s.sound, avatar: this.s.avatar, prefs: this.s.prefs }) }
 
   subscribe(cb: () => void) {
     this.listeners.add(cb)

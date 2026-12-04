@@ -13,6 +13,11 @@ import { PlaceDetail } from './screens/PlaceDetail'
 import { Plan } from './screens/Plan'
 import { FriendProfile } from './screens/FriendProfile'
 import { GroupStart, GroupResult } from './screens/Group'
+import { AlfaPass } from './screens/AlfaPass'
+import { Season } from './screens/Season'
+import { StampScreen } from './screens/StampScreen'
+import { backend } from './lib/backend'
+import { setOrigin } from './data/places'
 
 export default function App() {
   const matches = useMatches()
@@ -28,8 +33,25 @@ export default function App() {
   const [mapFocus, setMapFocus] = useState<Nav['mapFocus']>(null)
   const showOnMap = useCallback((id: string) => { setMapFocus((f) => ({ id, n: (f?.n ?? 0) + 1 })); setTab('map') }, [setTab])
   const openLikes = useCallback((f: LikesFilter) => { setTab('likes'); setLikesFilter(f) }, [setTab])
-  const nav = useMemo<Nav>(() => ({ tab, setTab, push, back, toast, showOnMap, mapFocus, openLikes, likesFilter }),
-    [tab, setTab, push, back, toast, showOnMap, mapFocus, openLikes, likesFilter])
+  const [stamp, setStamp] = useState<{ id: string; how: 'nfc' | 'card'; n: number } | null>(null)
+  const openStamp = useCallback((id: string, how: 'nfc' | 'card') => setStamp({ id, how, n: Date.now() }), [])
+  const nav = useMemo<Nav>(() => ({ tab, setTab, push, back, toast, showOnMap, mapFocus, openLikes, likesFilter, openStamp }),
+    [tab, setTab, push, back, toast, showOnMap, mapFocus, openLikes, likesFilter, openStamp])
+
+  // Ссылки снаружи: NFC-метка ведёт на ?stamp=<место>, приглашение друга — на ?invite=<код>
+  useEffect(() => {
+    const q = new URLSearchParams(location.search)
+    const st = q.get('stamp'), inv = q.get('invite')
+    if (st) setStamp({ id: st, how: q.get('how') === 'card' ? 'card' : 'nfc', n: Date.now() })
+    if (inv) setToast('Приглашение принято. Свайпайте, и общие «хочу» станут мэтчами')
+    if (st || inv) {
+      q.delete('stamp'); q.delete('how'); q.delete('invite')
+      history.replaceState(null, '', location.pathname + (q.toString() ? `?${q}` : '') + location.hash)
+    }
+    if (backend.prefs().origin === 'me' && navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition((p) => setOrigin([p.coords.longitude, p.coords.latitude]), () => backend.setPrefs({ origin: 'hilton' }), { timeout: 8000, maximumAge: 300000 })
+    }
+  }, [])
 
   useEffect(() => {
     if (!toastText) return
@@ -59,11 +81,16 @@ export default function App() {
                 {top.kind === 'friend' && <FriendProfile id={top.id} />}
                 {top.kind === 'group' && <GroupStart id={top.id} />}
                 {top.kind === 'groupResult' && <GroupResult id={top.id} />}
+                {top.kind === 'pass' && <AlfaPass />}
+                {top.kind === 'season' && <Season />}
               </motion.div>
             )}
           </AnimatePresence>
         </main>
         <TabBar tab={tab} onTab={setTab} badge={matches.length} />
+        <AnimatePresence>
+          {stamp && <StampScreen key={stamp.n} id={stamp.id} how={stamp.how} onClose={() => setStamp(null)} onPassport={() => { setStamp(null); setTab('profile') }} />}
+        </AnimatePresence>
         <AnimatePresence>
           {toastText && (
             <motion.div className="toast" role="status" initial={{ y: 30, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 30, opacity: 0 }}>

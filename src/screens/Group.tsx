@@ -7,7 +7,7 @@ import { Sticker } from '../components/Sticker'
 import { useBackend } from '../lib/useBackend'
 import { useNav } from '../lib/nav'
 import { celebrate, sound } from '../lib/feedback'
-import { CATEGORY_LABEL, type Category, type Place } from '../data/places'
+import { CATEGORY_LABEL, type Category, type Place, fromWhere } from '../data/places'
 import type { GroupPick, GroupTest } from '../lib/backend'
 import { plural } from './Feed'
 
@@ -162,7 +162,7 @@ function GroupDeck({ deck, onDone }: { deck: Place[]; onDone: (yes: string[]) =>
           <div className="gcard-body">
             <Sticker bg="var(--sky)" fg="#0B1F35" rot={-2} size="s">{p.type}</Sticker>
             <b className="gcard-name">{p.name}</b>
-            <span>{p.price || 'Чек уточняйте'}, {p.dist} от отеля</span>
+            <span>{p.price || 'Чек уточняйте'}, {p.dist} {fromWhere()}</span>
           </div>
         </motion.div>
       </div>

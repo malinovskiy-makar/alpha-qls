@@ -8,6 +8,8 @@ export type Route =
   | { kind: 'friend'; id: string }
   | { kind: 'group'; id: string }
   | { kind: 'groupResult'; id: string }
+  | { kind: 'pass' }
+  | { kind: 'season' }
 
 export type Nav = {
   tab: Tab
@@ -21,6 +23,8 @@ export type Nav = {
   /** Открыть «Лайки» сразу на нужной подборке (например, «Мэтчи») */
   openLikes: (f: LikesFilter) => void
   likesFilter: LikesFilter
+  /** Экран «Штамп получен»: из NFC-ссылки или кнопкой на странице места */
+  openStamp: (id: string, how: 'nfc' | 'card') => void
 }
 export type LikesFilter = 'all' | 'match' | 'soon' | 'events' | 'places' | 'visited' | `c:${string}`
 

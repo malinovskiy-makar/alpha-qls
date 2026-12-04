@@ -7,7 +7,7 @@ import { Sticker } from '../components/Sticker'
 import { useBackend } from '../lib/useBackend'
 import { useNav } from '../lib/nav'
 import { celebrate, sound } from '../lib/feedback'
-import { placeById, routeUrl } from '../data/places'
+import { fromWhere, placeById, routeUrl } from '../data/places'
 import type { Rsvp } from '../lib/backend'
 
 const DAY_BG = ['var(--pink)', 'var(--mint)', 'var(--sky)', 'var(--lilac)', 'var(--peach)', 'var(--lime)']
@@ -26,7 +26,7 @@ export function Plan({ id }: { id: string }) {
   if (!p) return null
   const plan = b.plan(id)
   const friends = b.friendsWanting(id)
-  const me = { id: 'me', name: b.me().name, color: '#F2F3F5' }
+  const me = b.me()
   const people = [me, ...friends]
   const byId = new Map(people.map((x) => [x.id, x]))
   const best = [...plan.slots].sort((a, c) => c.votes.length - a.votes.length)[0]
@@ -55,7 +55,7 @@ export function Plan({ id }: { id: string }) {
         <Photo p={p} className="thumb sticker-frame" />
         <div className="col">
           <b className="t-20">{p.name}</b>
-          <span className="muted">{p.type}, {p.dist} от отеля</span>
+          <span className="muted">{p.type}, {p.dist} {fromWhere()}</span>
         </div>
       </header>
 

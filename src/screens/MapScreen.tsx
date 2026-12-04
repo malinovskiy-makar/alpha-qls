@@ -13,7 +13,7 @@ import { useNav } from '../lib/nav'
 import { sound } from '../lib/feedback'
 import { heatData, mapStyle } from '../lib/mapStyle'
 import { addBaseIcons, CAT_COLOR, selPin } from '../lib/mapIcons'
-import { CATEGORY_LABEL, HILTON, photoCount, photoUrl, routeUrl, type Category, type Place } from '../data/places'
+import { CATEGORY_LABEL, HILTON, photoCount, photoUrl, routeUrl, type Category, type Place, fromWhere } from '../data/places'
 import { NO_FILTERS, filtersCount, passes, type Filters } from '../data/facets'
 import { FilterSheet } from './Feed'
 
@@ -352,7 +352,7 @@ function MapSheet({ p, liked, big, setBig, onLike, onOpen, onClose, compat, frie
         <div className="col gap-6 grow min0">
           <Sticker size="s" bg={p.category ? CAT_COLOR[p.category] : 'var(--lilac)'} rot={-2}>{p.type}</Sticker>
           <b className="t-28 ellipsis">{p.name}</b>
-          <span className="muted ellipsis">{p.event ? `${p.event}, ` : ''}{p.dist} от отеля{p.price ? `, ${p.price}` : ''}</span>
+          <span className="muted ellipsis">{p.event ? `${p.event}, ` : ''}{p.dist} {fromWhere()}{p.price ? `, ${p.price}` : ''}</span>
         </div>
       </motion.div>
       <motion.div layout="position" className="sheet-badges">

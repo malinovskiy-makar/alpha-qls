@@ -64,7 +64,23 @@ export function kmFromHilton(ll: [number, number]) {
   return 2 * R * Math.asin(Math.sqrt(a))
 }
 export const fmtKm = (km: number) => (km < 1 ? `${Math.max(100, Math.round(km * 10) * 100)} м` : `${km.toFixed(1).replace('.', ',')} км`)
-PLACES.forEach((p) => { p.dist = fmtKm(kmFromHilton(p.ll)) })
+// Точка отсчёта расстояний: по умолчанию отель, в настройках можно переключить на «где я сейчас»
+let ORIGIN: [number, number] = HILTON
+let FROM = 'от отеля'
+export function kmFromOrigin(ll: [number, number]) {
+  const R = 6371, rad = Math.PI / 180
+  const dLat = (ll[1] - ORIGIN[1]) * rad, dLon = (ll[0] - ORIGIN[0]) * rad
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(ORIGIN[1] * rad) * Math.cos(ll[1] * rad) * Math.sin(dLon / 2) ** 2
+  return 2 * R * Math.asin(Math.sqrt(a))
+}
+/** «от отеля» или «от вас» — подпись к расстоянию */
+export const fromWhere = () => FROM
+export function setOrigin(ll: [number, number] | null) {
+  ORIGIN = ll ?? HILTON
+  FROM = ll ? 'от вас' : 'от отеля'
+  PLACES.forEach((p) => { p.dist = fmtKm(kmFromOrigin(p.ll)) })
+}
+setOrigin(null)
 
 // Партнёры Альфы (кешбэк и штамп за поход), рекламные показы и крупные события. Для демо выбраны вручную.
 const mark = (ids: string[], f: (p: Place) => void) => ids.forEach((id) => { const p = PLACES.find((x) => x.id === id); if (p) f(p) })

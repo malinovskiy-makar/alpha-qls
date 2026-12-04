@@ -7,7 +7,7 @@ import { Sticker } from '../components/Sticker'
 import { useBackend } from '../lib/useBackend'
 import { useNav } from '../lib/nav'
 import { celebrate, sound, spark } from '../lib/feedback'
-import { CATEGORY_LABEL, photoCount, type Category, type Place } from '../data/places'
+import { CATEGORY_LABEL, photoCount, type Category, type Place, fromWhere } from '../data/places'
 import { NO_FILTERS, QUICK, filtersCount, passes, type Filters, type Who } from '../data/facets'
 import type { Match } from '../lib/backend'
 
@@ -275,7 +275,7 @@ function SwipeCard({ p, x, y, T, want, nope, onCommit, onOpen }: {
 
       <div className="card-body">
         <h2 className="card-title">{p.name}</h2>
-        <p className="card-addr"><Icon n="pin" s={18} />{p.metro ? `м. ${p.metro}, ` : ''}{p.dist} от отеля</p>
+        <p className="card-addr"><Icon n="pin" s={18} />{p.metro ? `м. ${p.metro}, ` : ''}{p.dist} {fromWhere()}</p>
         <div className="card-tags">
           {tags.map((t, i) => <Sticker key={t + i} bg={TAGS[i]} fg={TAG_FG[i]} rot={TAG_ROT[i]}>{t}</Sticker>)}
         </div>
@@ -319,7 +319,7 @@ export function FilterSheet({ f, all, onChange, onClose }: { f: Filters; all: Pl
         <Seg title="Бюджет на человека" opts={BUDGETS} val={f.budget} set={(budget) => set({ budget })} />
         <Seg title="С кем" opts={WHO} val={f.who} set={(who) => set({ who })} />
         <Seg title="Когда" opts={WHEN} val={f.when} set={(when) => set({ when })} />
-        <Seg title="Расстояние от отеля" opts={NEAR} val={f.near} set={(near) => set({ near })} />
+        <Seg title={`Расстояние ${fromWhere()}`} opts={NEAR} val={f.near} set={(near) => set({ near })} />
         <div className="filter-group">
           <span className="caps muted">Что ищем</span>
           <div className="chips-wrap">

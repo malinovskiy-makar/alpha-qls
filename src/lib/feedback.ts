@@ -42,6 +42,12 @@ export const sound = {
     ;[523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, i * 0.07, 0.5, 'triangle', 0.09))
     tone(1568, 0.34, 0.6, 'sine', 0.04)
   },
+  /** Штамп: глухой удар печати и короткий звон */
+  stamp() {
+    if (!backend.sound()) return
+    tone(150, 0, 0.22, 'sine', 0.28, 55)
+    ;[783.99, 1174.66, 1567.98].forEach((f, i) => tone(f, 0.12 + i * 0.08, 0.7, 'sine', 0.06))
+  },
 }
 
 const reduce = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
