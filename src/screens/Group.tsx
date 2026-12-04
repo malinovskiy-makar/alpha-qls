@@ -97,7 +97,7 @@ export function GroupResult({ id }: { id: string }) {
       <div className="grid-3 gap-14">
         <div className="stat" style={{ background: 'var(--mint)', color: '#0E2A1A', transform: 'rotate(-1.5deg)' }}><b>{Math.max(best.yes, 1)} из {best.total}</b><span>хотят сюда</span></div>
         <div className="stat" style={{ background: 'var(--sky)', color: '#0B1F35', transform: 'rotate(1deg)' }}><b>{best.place.dist || '—'}</b><span>{best.place.metro ? `м. ${best.place.metro}` : 'от отеля'}</span></div>
-        <div className="stat" style={{ background: 'var(--peach)', color: '#3A2208', transform: 'rotate(-1deg)' }}><b>{best.place.price}</b><span>на человека</span></div>
+        <div className="stat" style={{ background: 'var(--peach)', color: '#3A2208', transform: 'rotate(-1deg)' }}><b>{best.place.price || best.place.type}</b><span>{best.place.price ? 'на человека' : 'формат'}</span></div>
       </div>
       <div className="row gap-10 wrap center-y">
         <span className="muted">Ваш ответ</span>

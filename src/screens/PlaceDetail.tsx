@@ -86,7 +86,7 @@ export function PlaceDetail({ id }: { id: string }) {
           {p.about && <InfoRow icon="spark" title="Что это" text={p.about} />}
           {p.hours && <InfoRow icon="clock" title={p.hours} text={p.event ? `Ближайшее: ${p.event}` : 'Часы работы'} />}
           {!p.hours && p.event && <InfoRow icon="cal" title={p.event} text="Дата и время" />}
-          <InfoRow icon="wallet" title={p.price} text={p.tags.join(' · ')} />
+          <InfoRow icon="wallet" title={p.price || 'Чек уточняйте на месте'} text={p.tags.join(' · ')} />
           <InfoRow icon="nfc" title="Штамп в паспорт района" text="Приходите вместе с кем-то из компании и приложите телефон к метке на входе" />
         </div>
 
