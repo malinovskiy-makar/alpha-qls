@@ -12,7 +12,8 @@
     "preview": "vite preview --host",
     "typecheck": "tsc -b --noEmit",
     "ios": "npm run build && npx cap sync ios && npx cap open ios",
-    "ios:sync": "npm run build && npx cap sync ios"
+    "ios:sync": "npm run build && npx cap sync ios",
+    "deploy": "npm run build && npx -y netlify-cli deploy --prod --no-build --dir=dist"
   },
   "dependencies": {
     "@capacitor/core": "^8.6.3",

@@ -6,12 +6,12 @@ import { PLACES, kmFromHilton, placeById, type Category, type Place } from '../d
 import { facets } from '../data/facets'
 import { DEMO_COMPANIES, DEMO_FRIENDS, type Company, type Friend } from '../data/people'
 import { districtOf } from '../data/districts'
-import { TASKS, XP, type Frame, type Stats } from '../data/pass'
+import { TASKS, XP, type Frame, type Fx, type Stats } from '../data/pass'
 
 export type User = { id: string; name: string; color: string; photo?: string | null; frame?: Frame }
 export type StampHow = 'nfc' | 'card'
 export type Stamp = { id: string; at: number; how: StampHow; with: string[] }
-export type Prefs = { frame: Frame; title: string | null; origin: 'hilton' | 'me'; push: boolean; plus: boolean }
+export type Prefs = { frame: Frame; title: string | null; origin: 'hilton' | 'me'; push: boolean; plus: boolean; fx: Fx[] }
 export type StampResult = { stamp: Stamp; fresh: boolean; xpBefore: number; xpAfter: number; gained: number }
 export type Reaction = 'want' | 'nope'
 export type Match = { place: Place; friends: Friend[]; at: number }
@@ -105,7 +105,7 @@ const fresh = (): Saved => ({
     kochegar: { at: daysAgo(2), how: 'nfc', with: ['yan'] },
     dali: { at: daysAgo(1), how: 'card', with: [] },
   },
-  prefs: { frame: 'snow', title: null, origin: 'hilton', push: true, plus: false },
+  prefs: { frame: 'snow', title: null, origin: 'hilton', push: true, plus: false, fx: [] },
 })
 function daysAgo(n: number) { const d = new Date(); d.setDate(d.getDate() - n); d.setHours(19, 30, 0, 0); return d.getTime() }
 

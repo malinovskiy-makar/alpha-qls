@@ -5,7 +5,7 @@ import { RewardArt, TaskRow, XpBar } from '../components/Pass'
 import { useBackend } from '../lib/useBackend'
 import { useNav } from '../lib/nav'
 import { MAX_LEVEL, REWARDS, SEASON, TASKS, XP, daysLeft, levelOf, unlocked, type Reward } from '../data/pass'
-import { celebrate } from '../lib/feedback'
+import { celebrate, clearConfetti, sound } from '../lib/feedback'
 import { plural } from './Feed'
 
 // Alfa Pass: уровень сезона, задания и две дорожки наград. Бесплатная открыта всем, Мэтч+ даёт больше.
@@ -23,8 +23,19 @@ export function AlfaPass() {
     if (r.frame) { b.setPrefs({ frame: r.frame }); nav.toast(`Рамка «${r.title.split('«')[1]?.replace('»', '') ?? ''}» на аватаре`) }
     if (r.titleText) { b.setPrefs({ title: r.titleText }); nav.toast(`Титул «${r.titleText}» в профиле`) }
   }
-  const inUse = (r: Reward) => (r.frame && prefs.frame === r.frame) || (r.titleText && prefs.title === r.titleText)
-  const usable = (r: Reward) => (r.frame && open.frames.includes(r.frame)) || (r.titleText && open.titles.includes(r.titleText))
+  const inUse = (r: Reward) => (r.frame && prefs.frame === r.frame) || (r.titleText && prefs.title === r.titleText) || (r.fx && prefs.fx.includes(r.fx))
+  const usable = (r: Reward) => (r.frame && open.frames.includes(r.frame)) || (r.titleText && open.titles.includes(r.titleText)) || (r.fx && open.fx.includes(r.fx))
+  const toggleFx = (r: Reward) => {
+    if (!r.fx) return
+    const on = prefs.fx.includes(r.fx)
+    b.setPrefs({ fx: on ? prefs.fx.filter((x) => x !== r.fx) : [...prefs.fx, r.fx] })
+    if (!on) {
+      if (r.fx === 'bells') sound.match()
+      else if (r.fx === 'snow') sound.want()
+      else { clearConfetti(); celebrate(0.5, 0.5) }
+    }
+    nav.toast(on ? `«${r.title}» выключен` : `«${r.title}» включён`)
+  }
 
   return (
     <div className="screen scroll pad pass-page">
@@ -85,8 +96,10 @@ export function AlfaPass() {
                       <b>{r.title}</b>
                       <span>{r.text}</span>
                     </div>
-                    {usable(r) && (inUse(r) ? <span className="r-state">Надето</span>
-                      : <button className="btn light s" onClick={() => use(r)}>{r.frame ? 'Надеть' : 'Выбрать'}</button>)}
+                    {usable(r) && (r.fx
+                      ? <button className={`btn s ${inUse(r) ? 'ghost' : 'light'}`} onClick={() => toggleFx(r)}>{inUse(r) ? 'Выключить' : 'Включить'}</button>
+                      : inUse(r) ? <span className="r-state">Надето</span>
+                        : <button className="btn light s" onClick={() => use(r)}>{r.frame ? 'Надеть' : 'Выбрать'}</button>)}
                     {!(reached && (!i || prefs.plus)) && <span className="r-lock"><Icon n="lock" s={18} /></span>}
                   </div>
                 ) : <div key={i} className="reward empty" />)}

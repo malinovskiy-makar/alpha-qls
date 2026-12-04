@@ -9,21 +9,23 @@ export const MAX_LEVEL = 20
 export const XP = { stamp: 100, match: 30, visit: 20, want: 2 } as const
 
 export type RewardKind = 'frame' | 'title' | 'sound' | 'perk' | 'cashback' | 'effect' | 'event' | 'poster'
-export type Reward = { title: string; text: string; kind: RewardKind; frame?: Frame; titleText?: string }
+export type Reward = { title: string; text: string; kind: RewardKind; frame?: Frame; titleText?: string; fx?: Fx }
+/** Включаемые эффекты из наград: звук мэтча, звук свайпа, салют */
+export type Fx = 'bells' | 'salute' | 'tangerine' | 'snow'
 export type Frame = 'none' | 'snow' | 'garland' | 'aurora' | 'gold'
 
 export const REWARDS: { lvl: number; free?: Reward; plus?: Reward }[] = [
   { lvl: 1, free: { kind: 'frame', frame: 'snow', title: 'Рамка «Первый снег»', text: 'Для аватара. Видна друзьям в мэтчах и планах' },
     plus: { kind: 'perk', title: 'Двойной опыт', text: 'За походы с друзьями весь сезон' } },
   { lvl: 2, free: { kind: 'title', titleText: 'Свайпер со стажем', title: 'Титул «Свайпер со стажем»', text: 'Появится под именем в профиле' } },
-  { lvl: 3, free: { kind: 'sound', title: 'Звук мэтча «Бубенцы»', text: 'Новогодний звон вместо обычного' },
-    plus: { kind: 'effect', title: 'Мэтч с салютом', text: 'Большой салют на весь экран при совпадении' } },
+  { lvl: 3, free: { kind: 'sound', fx: 'bells', title: 'Звук мэтча «Бубенцы»', text: 'Новогодний звон вместо обычного' },
+    plus: { kind: 'effect', fx: 'salute', title: 'Мэтч с салютом', text: 'Большой салют на весь экран при совпадении' } },
   { lvl: 4, free: { kind: 'frame', frame: 'garland', title: 'Рамка «Гирлянда»', text: 'Мигает, когда у вас новый мэтч' } },
   { lvl: 5, free: { kind: 'perk', title: 'Золотой голос', text: 'Один раз решаете ничью в «Выбрать вместе»' },
     plus: { kind: 'cashback', title: 'Кешбэк ×2 у партнёра сезона', text: 'Неделя двойного кешбэка картой Альфы' } },
   { lvl: 6, free: { kind: 'title', titleText: 'Знает, где вкусно', title: 'Титул «Знает, где вкусно»', text: 'Друзья увидят, кого спросить про ужин' } },
   { lvl: 7, free: { kind: 'cashback', title: 'Кешбэк +1% у партнёра недели', text: 'Начисляется при оплате картой Альфы' } },
-  { lvl: 8, free: { kind: 'effect', title: 'Мандариновый салют', text: 'Мэтч осыпает экран мандаринами' },
+  { lvl: 8, free: { kind: 'effect', fx: 'tangerine', title: 'Мандариновый салют', text: 'Мэтч осыпает экран мандаринами' },
     plus: { kind: 'perk', title: 'Предложения на день раньше', text: 'Новые события партнёров приходят вам первым' } },
   { lvl: 10, free: { kind: 'effect', title: 'Пуш на вашей карте', text: 'Сбежавший Пуш гуляет по карте и подсказывает места' } },
   { lvl: 11, plus: { kind: 'frame', frame: 'gold', title: 'Рамка «Золото»', text: 'Только для Мэтч+' } },
@@ -31,7 +33,7 @@ export const REWARDS: { lvl: number; free?: Reward; plus?: Reward }[] = [
   { lvl: 14, free: { kind: 'frame', frame: 'aurora', title: 'Рамка «Северное сияние»', text: 'Переливается на аватаре' } },
   { lvl: 15, plus: { kind: 'event', title: 'Закрытое событие Альфы', text: 'Приглашение на двоих по списку' } },
   { lvl: 16, free: { kind: 'title', titleText: 'Знаток переулков', title: 'Титул «Знаток переулков»', text: 'За штампы в разных районах' } },
-  { lvl: 18, free: { kind: 'sound', title: 'Звук свайпа «Хруст снега»', text: 'Для ленты до конца зимы' } },
+  { lvl: 18, free: { kind: 'sound', fx: 'snow', title: 'Звук свайпа «Хруст снега»', text: 'Для ленты до конца зимы' } },
   { lvl: 20, free: { kind: 'poster', titleText: 'Легенда зимы', title: 'Постер «Моя зима»', text: 'Ваша карта штампов и титул «Легенда зимы»' },
     plus: { kind: 'perk', title: 'Карта сезона', text: 'Дизайн карты Альфы с вашим паспортом района' } },
 ]
@@ -75,6 +77,7 @@ export function daysLeft(d = SEASON.end) {
 export function unlocked(lvl: number, plus: boolean) {
   const r = REWARDS.filter((x) => x.lvl <= lvl).flatMap((x) => [x.free, plus ? x.plus : undefined]).filter(Boolean) as Reward[]
   return {
+    fx: r.filter((x) => x.fx).map((x) => x.fx!),
     frames: ['none', ...r.filter((x) => x.frame).map((x) => x.frame!)] as Frame[],
     titles: r.filter((x) => x.titleText).map((x) => x.titleText!),
   }

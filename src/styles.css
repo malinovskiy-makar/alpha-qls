@@ -32,8 +32,7 @@ html {
   font-size: min(calc(100vw / 52.125), calc(100dvh / 74.625));
   background: #000;
   -webkit-text-size-adjust: 100%;
-}
-body {
+}body {
   margin: 0;
   background: #000;
   color: var(--t1);
@@ -799,3 +798,30 @@ a { text-decoration: none; }
 .ss-btn.light { background: #F2F3F5; color: #121213; }
 .ss-btn.ghost { background: rgba(255, 255, 255, .12); color: #fff; }
 .ss-btn:active { transform: scale(.97); }
+
+/* Телефон (жюри открывает сайт по NFC-метке): тот же макет, но крупнее и с меньшими полями.
+   Ширина 390 px ≈ 27 rem, поэтому подписи читаются, а сетки складываются в одну-две колонки */
+@media (max-width: 600px) and (orientation: portrait) {
+  html { font-size: min(calc(100vw / 27), calc(100dvh / 52)); }
+  :root { --pad: 1.25rem; }
+  .company { flex-wrap: wrap; }
+  .company > .col { min-width: 0; flex: 1 1 10rem; }
+  .company > .btn { flex: 1 1 100%; }
+  .district { grid-template-columns: minmax(0, 1fr) auto; padding: 1rem; }
+  .d-name { font-size: 1rem; }
+  .d-dots i { width: .875rem; height: .875rem; }
+  .d-count { font-size: 1.5rem; }
+  .profile .grid-2, .pass-page .grid-2, .season-page .grid-2 { grid-template-columns: minmax(0, 1fr); }
+  .season-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .track-row, .track-head { grid-template-columns: 2.5rem minmax(0, 1fr); }
+  .track-row .reward.empty { display: none; }
+  .track-row .reward.is-plus { grid-column: 2; }
+  .track-row .reward.is-plus::before { content: 'Мэтч+'; position: absolute; top: -.5rem; left: .75rem; padding: 0 .375rem; border-radius: .375rem; background: var(--pink); color: #4A1410; font-size: .6875rem; font-weight: 600; line-height: 1rem; }
+  .track-head .caps.plus { display: none; }
+  .track::before { left: 1.1875rem; }
+  .track-lvl { width: 2.5rem; height: 2.5rem; align-self: start; margin-top: 1rem; }
+  .pass-hero { flex-direction: column; align-items: stretch; }
+  .lvl-ring { align-self: center; }
+  .taste-row { grid-template-columns: 8rem minmax(0, 1fr); }
+  .stamp-strip .strip-stamp:nth-child(n+4) { display: none; }
+}
