@@ -66,7 +66,7 @@ function hash01(s: string) {
 /** Хочет ли друг место. Вкус друга повышает шанс; в среднем мэтч — примерно на каждое четвёртое «хочу». */
 function friendWants(f: Friend, p: Place) {
   const liked = p.category && f.likes.includes(p.category)
-  return hash01(f.id + ':' + p.id) < (liked ? 0.11 : 0.02)
+  return hash01(f.id + ':' + p.id) < (liked ? 0.095 : 0.016)
 }
 
 const WEEKDAY = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб']
@@ -120,16 +120,26 @@ class LocalBackend implements Backend {
   companies() { return DEMO_COMPANIES }
   myReactions() { return this.s.reactions }
 
-  /** Порядок колоды перемешан под устройство, но первый мэтч гарантированно попадается среди первых 3–5 карточек. */
+  /**
+   * Порядок колоды перемешан под устройство. Места, где будет мэтч, разложены равномерно:
+   * после 2–4 карточек без мэтча идёт одна с мэтчем, поэтому первый мэтч — на 3–5-й карточке,
+   * а дальше примерно каждое четвёртое «хочу» совпадает с кем-то из друзей.
+   */
   private order(): string[] {
     const key = this.s.seed + ':' + PLACES.length
     if (this.deckCache?.key === key) return this.deckCache.ids
-    const ids = [...PLACES]
+    const shuffled = [...PLACES]
       .map((p) => ({ id: p.id, k: hash01(this.s.seed + p.id) - (p.partner ? 0.08 : 0) }))
       .sort((a, b) => a.k - b.k)
       .map((x) => x.id)
-    const first = ids.findIndex((id, i) => i >= 2 && this.friendsWanting(id).length > 0)
-    if (first > 4) { const [x] = ids.splice(first, 1); ids.splice(2 + Math.floor(hash01(String(this.s.seed)) * 3), 0, x) }
+    const hit = shuffled.filter((id) => this.friendsWanting(id).length > 0)
+    const miss = shuffled.filter((id) => this.friendsWanting(id).length === 0)
+    const ids: string[] = []
+    while (hit.length || miss.length) {
+      const gap = 2 + Math.floor(hash01(this.s.seed + ':gap:' + ids.length) * 3)
+      for (let g = 0; g < gap && miss.length; g++) ids.push(miss.shift()!)
+      if (hit.length) ids.push(hit.shift()!)
+    }
     this.deckCache = { key, ids }
     return ids
   }
