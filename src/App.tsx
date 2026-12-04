@@ -18,6 +18,7 @@ import { Season } from './screens/Season'
 import { StampScreen } from './screens/StampScreen'
 import { backend } from './lib/backend'
 import { setOrigin } from './data/places'
+import { loadMedia } from './data/media'
 
 export default function App() {
   const matches = useMatches()
@@ -37,6 +38,10 @@ export default function App() {
   const openStamp = useCallback((id: string, how: 'nfc' | 'card') => setStamp({ id, how, n: Date.now() }), [])
   const nav = useMemo<Nav>(() => ({ tab, setTab, push, back, toast, showOnMap, mapFocus, openLikes, likesFilter, openStamp }),
     [tab, setTab, push, back, toast, showOnMap, mapFocus, openLikes, likesFilter, openStamp])
+
+  // Видео мест: если список есть, перерисовываем экраны
+  const [, setMediaReady] = useState(false)
+  useEffect(() => { void loadMedia().then((ok) => ok && setMediaReady(true)) }, [])
 
   // Ссылки снаружи: NFC-метка ведёт на ?stamp=<место>, приглашение друга — на ?invite=<код>
   useEffect(() => {
