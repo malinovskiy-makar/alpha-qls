@@ -6,6 +6,11 @@ import type { StyleSpecification, ExpressionSpecification } from 'maplibre-gl'
 
 const NAME: ExpressionSpecification = ['coalesce', ['get', 'name:ru'], ['get', 'name']]
 const HALO = '#141317'
+// Цвета категорий (те же, что у пинов в mapIcons)
+const CAT: Record<string, string> = {
+  food: '#FFCF99', bar: '#D6F09A', coffee: '#9EDFFF', active: '#A0FAC6', culture: '#DFBFFF',
+  show: '#FFCAC7', banya: '#FFCAC7', walk: '#A0FAC6', workshop: '#FFCF99', karaoke: '#DFBFFF',
+}
 const ROAD_W = (z: number[][]): ExpressionSpecification => ['interpolate', ['exponential', 1.55], ['zoom'], ...z.flat()] as ExpressionSpecification
 
 export function mapStyle(base: string): StyleSpecification {
@@ -16,7 +21,7 @@ export function mapStyle(base: string): StyleSpecification {
     sources: {
       omt: { type: 'vector', tiles: [base + 'map/tiles/{z}/{x}/{y}.pbf'], minzoom: 0, maxzoom: 14, attribution: '© OpenStreetMap, OpenMapTiles' },
       heat: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
-      places: { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, cluster: true, clusterRadius: 46, clusterMaxZoom: 13 },
+      places: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       sel: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       hotel: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
     },
@@ -42,13 +47,13 @@ export function mapStyle(base: string): StyleSpecification {
 
       // Свечение «где сегодня хотят пойти»: видно издалека и гаснет при приближении
       {
-        id: 'heat', type: 'heatmap', source: 'heat', maxzoom: 15,
+        id: 'heat', type: 'heatmap', source: 'heat', maxzoom: 14.6,
         paint: {
           'heatmap-weight': ['get', 'w'],
           'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 10, 0.55, 13, 0.85, 15, 1.1],
           'heatmap-radius': ['interpolate', ['exponential', 1.5], ['zoom'], 10, 18, 12, 34, 13, 52, 14, 84, 15, 130],
           'heatmap-color': ['interpolate', ['linear'], ['heatmap-density'], 0, 'rgba(90,15,10,0)', 0.08, 'rgba(90,15,10,.3)', 0.25, 'rgba(120,20,14,.52)', 0.45, 'rgba(185,34,24,.64)', 0.65, 'rgba(239,49,36,.74)', 0.88, 'rgba(250,96,50,.8)', 1, 'rgba(255,138,61,.86)'],
-          'heatmap-opacity': ['interpolate', ['linear'], ['zoom'], 11, 0.9, 13.2, 0.6, 14.2, 0.22, 15, 0],
+          'heatmap-opacity': ['interpolate', ['linear'], ['zoom'], 11, 0.8, 12.5, 0.6, 13.6, 0.3, 14.6, 0],
         },
       },
 
@@ -110,28 +115,25 @@ export function mapStyle(base: string): StyleSpecification {
         paint: { 'text-color': '#E9E6EC', 'text-halo-color': HALO, 'text-halo-width': 1.6 },
       },
 
-      // Наши места: кластеры издалека, пины с подписями вблизи
+      // Наши места, как у Яндекса: каждое место всегда видно точкой на своём месте,
+      // а крупный пин с подписью появляется там, где ему хватает места. Без кластеров точки не перескакивают при зуме.
       {
-        id: 'cluster', type: 'circle', source: 'places', filter: ['has', 'point_count'],
+        id: 'dots', type: 'circle', source: 'places',
         paint: {
-          'circle-color': '#F2F3F5',
-          'circle-radius': ['step', ['get', 'point_count'], 17, 6, 20, 15, 24, 40, 28],
-          'circle-stroke-color': '#121213', 'circle-stroke-width': 3,
+          'circle-color': ['match', ['get', 'cat'], ...Object.entries(CAT).flat(), '#DFBFFF'] as unknown as ExpressionSpecification,
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 3, 13, 4.5, 16, 5.5],
+          'circle-stroke-color': '#121213', 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 10, 1, 14, 2],
+          'circle-pitch-alignment': 'viewport',
         },
       },
       {
-        id: 'cluster-count', type: 'symbol', source: 'places', filter: ['has', 'point_count'],
-        layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-font': ['Noto Sans Bold'], 'text-size': 15, 'text-allow-overlap': true },
-        paint: { 'text-color': '#121213' },
-      },
-      {
-        id: 'pins', type: 'symbol', source: 'places', filter: ['!', ['has', 'point_count']],
+        id: 'pins', type: 'symbol', source: 'places', minzoom: 11,
         layout: {
           'icon-image': ['concat', 'pin-', ['get', 'cat'], ['case', ['get', 'liked'], '-liked', '']],
-          'icon-size': ['interpolate', ['linear'], ['zoom'], 11, 0.8, 14, 1],
-          'icon-allow-overlap': true,
-          'symbol-sort-key': ['case', ['get', 'liked'], 0, ['get', 'event'], 1, 2],
-          'text-field': ['step', ['zoom'], '', 13.6, ['format', ['get', 'name'], {}, ['case', ['has', 'when'], '\n', ''], {}, ['coalesce', ['get', 'when'], ''], { 'font-scale': 0.82, 'text-color': '#FFCF99' }]],
+          'icon-size': ['interpolate', ['linear'], ['zoom'], 11, 0.72, 14, 0.9, 16, 1],
+          'icon-padding': 3,
+          'symbol-sort-key': ['get', 'rank'],
+          'text-field': ['step', ['zoom'], '', 14, ['format', ['get', 'name'], {}, ['case', ['has', 'when'], '\n', ''], {}, ['coalesce', ['get', 'when'], ''], { 'font-scale': 0.82, 'text-color': '#FFCF99' }]],
           'text-font': ['Noto Sans Bold'], 'text-size': 13, 'text-anchor': 'left', 'text-justify': 'left', 'text-offset': [1.35, 0],
           'text-max-width': 10, 'text-optional': true, 'text-padding': 3,
         },
@@ -145,7 +147,7 @@ export function mapStyle(base: string): StyleSpecification {
       {
         id: 'sel', type: 'symbol', source: 'sel',
         layout: {
-          'icon-image': ['get', 'img'], 'icon-anchor': 'bottom', 'icon-allow-overlap': true, 'icon-ignore-placement': true,
+          'icon-image': ['get', 'img'], 'icon-anchor': 'bottom', 'icon-allow-overlap': true,
           'text-field': ['get', 'name'], 'text-font': ['Noto Sans Bold'], 'text-size': 15, 'text-anchor': 'top', 'text-offset': [0, 0.4],
           'text-allow-overlap': true, 'text-max-width': 12,
         },

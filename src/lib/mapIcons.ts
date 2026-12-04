@@ -125,31 +125,35 @@ export function addBaseIcons(map: MLMap) {
 
 const loading = new Set<string>()
 
-/** Большой пин выбранного места с фото внутри. Возвращает id картинки, когда она готова. */
-export function photoPin(map: MLMap, id: string, url: string, cat: Category | undefined, onReady: (imageId: string) => void) {
-  const imageId = `photo-${id}`
-  if (map.hasImage(imageId)) return onReady(imageId)
-  if (loading.has(imageId)) return
-  loading.add(imageId)
-  const img = new Image()
-  img.decoding = 'async'
-  img.onload = () => {
-    loading.delete(imageId)
-    const S = 92
-    const { c, g } = canvas(S, S + 12)
-    const cx = S / 2, cy = S / 2, r = 38
+/** Большой пин выбранного места. Сразу рисуется цветным с глифом категории, а когда загрузится фото —
+ *  та же картинка обновляется на фото. Размер не меняется, поэтому пин не прыгает. */
+export function selPin(map: MLMap, id: string, url: string | undefined, cat: Category = 'culture') {
+  const imageId = `sel-${id}`
+  const S = 92, cx = S / 2, cy = S / 2, r = 38, tip = cy + r + 13
+  const draw = (photo?: HTMLImageElement) => {
+    const { c, g } = canvas(S, tip + 1)
     g.fillStyle = 'rgba(0,0,0,.5)'; g.beginPath(); g.arc(cx, cy + 4, r + 5, 0, Math.PI * 2); g.fill()
     g.fillStyle = '#F2F3F5'; g.beginPath(); g.arc(cx, cy, r + 4, 0, Math.PI * 2); g.fill()
-    // хвостик снизу: пин «смотрит» в точку
-    g.beginPath(); g.moveTo(cx - 9, cy + r); g.lineTo(cx, cy + r + 13); g.lineTo(cx + 9, cy + r); g.fill()
+    // хвостик снизу: пин «смотрит» в точку, кончик ровно на нижнем крае картинки
+    g.beginPath(); g.moveTo(cx - 9, cy + r); g.lineTo(cx, tip); g.lineTo(cx + 9, cy + r); g.fill()
     g.save(); g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.clip()
-    const k = Math.max((2 * r) / img.width, (2 * r) / img.height)
-    g.drawImage(img, cx - (img.width * k) / 2, cy - (img.height * k) / 2, img.width * k, img.height * k)
+    g.fillStyle = CAT_COLOR[cat]; g.fillRect(cx - r, cy - r, 2 * r, 2 * r)
+    if (photo) {
+      const k = Math.max((2 * r) / photo.width, (2 * r) / photo.height)
+      g.drawImage(photo, cx - (photo.width * k) / 2, cy - (photo.height * k) / 2, photo.width * k, photo.height * k)
+    } else glyph(g, GLYPH[cat], cx, cy, 34, '#141416', 2)
     g.restore()
-    if (cat) { g.strokeStyle = CAT_COLOR[cat]; g.lineWidth = 3; g.beginPath(); g.arc(cx, cy, r - 1.5, 0, Math.PI * 2); g.stroke() }
-    if (!map.hasImage(imageId)) add(map, imageId, c)
-    onReady(imageId)
+    if (photo) { g.strokeStyle = CAT_COLOR[cat]; g.lineWidth = 3; g.beginPath(); g.arc(cx, cy, r - 1.5, 0, Math.PI * 2); g.stroke() }
+    add(map, imageId, c)
   }
-  img.onerror = () => loading.delete(imageId)
-  img.src = url
+  if (!map.hasImage(imageId)) draw()
+  if (url && !loading.has(imageId) && !loading.has('ok-' + imageId)) {
+    loading.add(imageId)
+    const img = new Image()
+    img.decoding = 'async'
+    img.onload = () => { loading.delete(imageId); loading.add('ok-' + imageId); if (map.hasImage(imageId)) draw(img) }
+    img.onerror = () => loading.delete(imageId)
+    img.src = url
+  }
+  return imageId
 }

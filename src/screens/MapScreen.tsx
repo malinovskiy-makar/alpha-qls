@@ -11,7 +11,7 @@ import { useBackend } from '../lib/useBackend'
 import { useNav } from '../lib/nav'
 import { sound } from '../lib/feedback'
 import { heatData, mapStyle } from '../lib/mapStyle'
-import { addBaseIcons, CAT_COLOR, photoPin } from '../lib/mapIcons'
+import { addBaseIcons, CAT_COLOR, selPin } from '../lib/mapIcons'
 import { CATEGORY_LABEL, HILTON, photoCount, photoUrl, type Category, type Place } from '../data/places'
 
 maplibregl.setWorkerUrl(workerUrl)
@@ -77,9 +77,10 @@ export function MapScreen({ active }: { active: boolean }) {
 
   const data = useMemo<FeatureCollection>(() => ({
     type: 'FeatureCollection',
-    features: visible.map((p) => ({
+    features: visible.map((p, i) => ({
       type: 'Feature',
-      properties: { id: p.id, cat: p.category ?? 'culture', name: p.name, liked: reactions[p.id] === 'want', event: !!p.event, ...(shortWhen(p.event) ? { when: shortWhen(p.event) } : {}) },
+      // rank: кто первым получает место под пин — мои «хочу», потом события, потом остальные (порядок стабильный)
+      properties: { id: p.id, cat: p.category ?? 'culture', name: p.name, liked: reactions[p.id] === 'want', rank: (reactions[p.id] === 'want' ? 0 : p.event ? 1 : 2) + i / 1000, ...(shortWhen(p.event) ? { when: shortWhen(p.event) } : {}) },
       geometry: { type: 'Point', coordinates: p.ll },
     })),
   }), [visible, reactions])
@@ -103,6 +104,7 @@ export function MapScreen({ active }: { active: boolean }) {
       return
     }
     map.current = m
+    if (location.search.includes('qa')) (window as unknown as { __map: maplibregl.Map }).__map = m // для автопроверки
     // Иконки нужны раньше, чем закончится загрузка стиля: добавляем по первому запросу
     let icons = false
     m.setMissingStyleImageResolver(() => { if (!icons) { icons = true; addBaseIcons(m) } })
@@ -117,21 +119,20 @@ export function MapScreen({ active }: { active: boolean }) {
     // Тайлов за пределами скачанного района нет — это ожидаемо, не шумим в консоль
     m.on('error', (e: maplibregl.ErrorEvent) => { if (!/parse the tile|Unimplemented type/.test(e.error?.message ?? '')) console.warn('map', e.error?.message) })
 
-    m.on('click', 'pins', (e) => {
-      const id = e.features?.[0]?.properties?.id
-      if (id) { sound.tap(); setSel(String(id)) }
-    })
-    m.on('click', 'cluster', async (e) => {
-      const f = e.features?.[0]
-      if (!f) return
-      const src = m.getSource('places') as maplibregl.GeoJSONSource
-      const z = await src.getClusterExpansionZoom(f.properties!.cluster_id as number)
-      m.easeTo({ center: (f.geometry as Point).coordinates as [number, number], zoom: Math.min(z + 0.3, 17), duration: 650 })
-    })
+    // Тап: ищем ближайшее место в радиусе пальца — по пину или по точке
     m.on('click', (e) => {
-      if (!m.queryRenderedFeatures(e.point, { layers: ['pins', 'cluster', 'sel'] }).length) setSel(null)
+      const r = 18
+      const hits = m.queryRenderedFeatures([[e.point.x - r, e.point.y - r], [e.point.x + r, e.point.y + r]], { layers: ['sel', 'pins', 'dots'] })
+      if (hits.some((f) => f.layer.id === 'sel')) return
+      let best: string | null = null, bd = Infinity
+      for (const f of hits) {
+        const pt = m.project((f.geometry as Point).coordinates as [number, number])
+        const d = Math.hypot(pt.x - e.point.x, pt.y - e.point.y) - (f.layer.id === 'pins' ? 8 : 0)
+        if (d < bd) { bd = d; best = String(f.properties?.id) }
+      }
+      if (best) { sound.tap(); setSel(best) } else setSel(null)
     })
-    for (const l of ['pins', 'cluster']) {
+    for (const l of ['pins', 'dots']) {
       m.on('mouseenter', l, () => { m.getCanvas().style.cursor = 'pointer' })
       m.on('mouseleave', l, () => { m.getCanvas().style.cursor = '' })
     }
@@ -163,21 +164,55 @@ export function MapScreen({ active }: { active: boolean }) {
 
   const selected = sel ? places.find((p) => p.id === sel) : undefined
 
-  // Выбранное место: большой пин с фото, остальные пины без него, камера доезжает до точки
+  // Выбранное место: большой пин (сразу цветной, потом с фото), обычный пин и точка этого места скрыты.
+  // Камера двигается, только если место закрыто шторкой или ушло за край.
   useEffect(() => {
     const m = map.current
     if (!m || !loaded) return
     const src = m.getSource('sel') as maplibregl.GeoJSONSource
-    m.setFilter('pins', selected ? ['all', ['!', ['has', 'point_count']], ['!=', ['get', 'id'], selected.id]] : ['!', ['has', 'point_count']])
+    const not = selected ? ['!=', ['get', 'id'], selected.id] : null
+    m.setFilter('pins', not as maplibregl.FilterSpecification | null)
+    m.setFilter('dots', not as maplibregl.FilterSpecification | null)
     if (!selected) { src.setData(EMPTY); return }
-    const cat = selected.category ?? 'culture'
-    const put = (img: string) => src.setData({ type: 'FeatureCollection', features: [{ type: 'Feature', properties: { img, name: selected.name }, geometry: { type: 'Point', coordinates: selected.ll } }] })
-    put(`pin-${cat}`)
-    photoPin(m, selected.id, photoUrl(selected), selected.category, (img) => { if (selRef.current === selected.id) put(img) })
-    const h = m.getContainer().clientHeight
-    m.easeTo({ center: selected.ll, zoom: Math.max(m.getZoom(), 15.2), offset: [0, -h * 0.14], duration: 700 })
+    const img = selPin(m, selected.id, photoCount(selected) ? photoUrl(selected) : undefined, selected.category)
+    src.setData({ type: 'FeatureCollection', features: [{ type: 'Feature', properties: { img, name: selected.name }, geometry: { type: 'Point', coordinates: selected.ll } }] })
+    // пин «выпрыгивает»: короткая пружина размера
+    let raf = 0
+    const t0 = performance.now()
+    const step = (t: number) => {
+      const k = Math.min(1, (t - t0) / 280)
+      const back = 1 + 2.2 * Math.pow(k - 1, 3) + 1.2 * Math.pow(k - 1, 2)
+      m.setLayoutProperty('sel', 'icon-size', 0.55 + 0.45 * back)
+      if (k < 1) raf = requestAnimationFrame(step)
+    }
+    raf = requestAnimationFrame(step)
+    const el = m.getContainer()
+    const h = el.clientHeight, w = el.clientWidth
+    const pt = m.project(selected.ll)
+    const zoom = m.getZoom()
+    // над точкой ещё пин высотой ~100 px, сверху поиск и фильтры, справа кнопки, снизу шторка
+    const safe = pt.x > 90 && pt.x < w - 150 && pt.y > h * 0.34 && pt.y < h * 0.6
+    if (!safe || zoom < 14) m.easeTo({ center: selected.ll, zoom: Math.max(zoom, 15.2), offset: [0, -h * 0.12], duration: 650 })
+    return () => cancelAnimationFrame(raf)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sel, loaded])
+
+  // Фильтр по категории: если подходящих мест почти не видно, показываем их все
+  useEffect(() => {
+    const m = map.current
+    if (!m || !loaded || !cat) return
+    // выбранное место не из этой категории — закрываем его карточку, чтобы были видны результаты
+    if (selRef.current && !visible.some((p) => p.id === selRef.current)) setSel(null)
+    if (!visible.length) return
+    // считаем по экрану, а не по границам карты: в наклоне они захватывают полгорода до горизонта
+    const el = m.getContainer()
+    const inView = visible.filter((p) => { const pt = m.project(p.ll); return pt.x > 0 && pt.x < el.clientWidth && pt.y > 230 && pt.y < el.clientHeight - 150 }).length
+    if (inView >= Math.min(3, visible.length)) return
+    const bb = new maplibregl.LngLatBounds(visible[0].ll, visible[0].ll)
+    for (const p of visible) bb.extend(p.ll)
+    m.fitBounds(bb, { padding: { top: 230, bottom: 160, left: 60, right: 120 }, maxZoom: 15.5, duration: 800 })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cat, loaded])
 
   // «Показать на карте» со страницы места: сбрасываем фильтры и выделяем место
   useEffect(() => {
@@ -244,8 +279,9 @@ export function MapScreen({ active }: { active: boolean }) {
         ))}
       </div>
 
+      {cat && !visible.length && <div className="map-legend">{cat === 'liked' ? 'Пока нет «хочу» — отмечайте места в ленте' : 'В этой категории пока пусто'}</div>}
       <AnimatePresence>
-        {far && !selected && (
+        {far && !selected && !(cat && !visible.length) && (
           <motion.div className="map-legend" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}><i />Где сегодня хотят пойти</motion.div>
         )}
       </AnimatePresence>
