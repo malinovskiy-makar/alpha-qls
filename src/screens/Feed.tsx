@@ -303,7 +303,7 @@ function Seg<T>({ title, opts, val, set }: { title: string; opts: [T, string][];
   )
 }
 
-function FilterSheet({ f, all, onChange, onClose }: { f: Filters; all: Place[]; onChange: (f: Filters) => void; onClose: () => void }) {
+export function FilterSheet({ f, all, onChange, onClose }: { f: Filters; all: Place[]; onChange: (f: Filters) => void; onClose: () => void }) {
   const cats = (Object.keys(CATEGORY_LABEL) as Category[]).filter((k) => all.some((p) => p.category === k))
   const shown = all.filter((p) => passes(p, f)).length
   const set = (patch: Partial<Filters>) => onChange({ ...f, ...patch })

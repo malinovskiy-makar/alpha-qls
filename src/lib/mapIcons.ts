@@ -51,20 +51,22 @@ function glyph(g: CanvasRenderingContext2D, d: string, x: number, y: number, siz
   g.restore()
 }
 
-/** Пин категории: цветной круг, тёмная обводка, глиф. Вариант «-liked» — с зелёным кольцом «хочу». */
-function pin(cat: Category, liked: boolean) {
-  const S = 44
+/** Пин категории: цветной круг, тёмная обводка, глиф. «-liked» — зелёное кольцо «хочу»,
+ *  «-big» — крупнее и с красным кольцом Альфы: партнёры и большие события видны издалека. */
+function pin(cat: Category, liked: boolean, big = false) {
+  const S = big ? 60 : 44
   const { c, g } = canvas(S, S)
-  const r = 15
-  // мягкая тень под пином
+  const r = big ? 20 : 15
+  const m = S / 2
   g.fillStyle = 'rgba(0,0,0,.45)'
-  g.beginPath(); g.arc(S / 2, S / 2 + 2.5, r + 3, 0, Math.PI * 2); g.fill()
-  if (liked) { g.fillStyle = '#3CDC84'; g.beginPath(); g.arc(S / 2, S / 2, r + 5, 0, Math.PI * 2); g.fill() }
+  g.beginPath(); g.arc(m, m + 2.5, r + (big ? 7 : 3), 0, Math.PI * 2); g.fill()
+  if (liked) { g.fillStyle = '#3CDC84'; g.beginPath(); g.arc(m, m, r + (big ? 9 : 5), 0, Math.PI * 2); g.fill() }
+  if (big) { g.fillStyle = '#121213'; g.beginPath(); g.arc(m, m, r + 6, 0, Math.PI * 2); g.fill(); g.fillStyle = '#EF3124'; g.beginPath(); g.arc(m, m, r + 4.5, 0, Math.PI * 2); g.fill() }
   g.fillStyle = '#121213'
-  g.beginPath(); g.arc(S / 2, S / 2, r + 2.5, 0, Math.PI * 2); g.fill()
+  g.beginPath(); g.arc(m, m, r + 2.5, 0, Math.PI * 2); g.fill()
   g.fillStyle = CAT_COLOR[cat]
-  g.beginPath(); g.arc(S / 2, S / 2, r, 0, Math.PI * 2); g.fill()
-  glyph(g, GLYPH[cat], S / 2, S / 2, 17, '#141416')
+  g.beginPath(); g.arc(m, m, r, 0, Math.PI * 2); g.fill()
+  glyph(g, GLYPH[cat], m, m, big ? 22 : 17, '#141416', big ? 2.2 : 2.1)
   return c
 }
 
@@ -116,6 +118,8 @@ export function addBaseIcons(map: MLMap) {
   for (const cat of Object.keys(GLYPH) as Category[]) {
     add(map, `pin-${cat}`, pin(cat, false))
     add(map, `pin-${cat}-liked`, pin(cat, true))
+    add(map, `pin-${cat}-big`, pin(cat, false, true))
+    add(map, `pin-${cat}-liked-big`, pin(cat, true, true))
   }
   add(map, 'metro', metro())
   add(map, 'train', train())

@@ -7,12 +7,15 @@ import type { FeatureCollection, Point } from 'geojson'
 import { Icon } from '../components/Icon'
 import { Photo } from '../components/Photo'
 import { Sticker } from '../components/Sticker'
+import { AvatarStack } from '../components/Avatar'
 import { useBackend } from '../lib/useBackend'
 import { useNav } from '../lib/nav'
 import { sound } from '../lib/feedback'
 import { heatData, mapStyle } from '../lib/mapStyle'
 import { addBaseIcons, CAT_COLOR, selPin } from '../lib/mapIcons'
 import { CATEGORY_LABEL, HILTON, photoCount, photoUrl, routeUrl, type Category, type Place } from '../data/places'
+import { NO_FILTERS, filtersCount, passes, type Filters } from '../data/facets'
+import { FilterSheet } from './Feed'
 
 maplibregl.setWorkerUrl(workerUrl)
 
@@ -44,7 +47,7 @@ export function MapScreen({ active }: { active: boolean }) {
   const [sel, setSel] = useState<string | null>(null)
   const selRef = useRef(sel)
   selRef.current = sel
-  const [cat, setCat] = useState<Category | 'liked' | null>(null)
+  const [cat, setCat] = useState<Category | 'liked' | 'match' | 'partner' | null>(null)
   const [q, setQ] = useState('')
   const [searching, setSearching] = useState(false)
   const [is3d, setIs3d] = useState(true)
@@ -52,8 +55,12 @@ export function MapScreen({ active }: { active: boolean }) {
   const [far, setFar] = useState(true) // издалека видно свечение — показываем легенду
   const reactions = b.myReactions()
   const places = b.places()
+  const matchList = b.matches()
+  const matchBy = useMemo(() => new Map(matchList.map((m) => [m.place.id, m])), [matchList])
+  const [f, setF] = useState<Filters>(NO_FILTERS)
+  const [filterOpen, setFilterOpen] = useState(false)
 
-  const visible = useMemo(() => places.filter((p) => !cat || (cat === 'liked' ? reactions[p.id] === 'want' : p.category === cat)), [places, cat, reactions])
+  const visible = useMemo(() => places.filter((p) => (f === NO_FILTERS || passes(p, f)) && (!cat || (cat === 'liked' ? reactions[p.id] === 'want' : cat === 'match' ? matchBy.has(p.id) : cat === 'partner' ? !!p.partner : p.category === cat))), [places, cat, reactions, matchBy, f])
 
   const cats = useMemo(() => {
     const set = new Set(places.map((p) => p.category).filter(Boolean) as Category[])
@@ -79,11 +86,17 @@ export function MapScreen({ active }: { active: boolean }) {
     type: 'FeatureCollection',
     features: visible.map((p, i) => ({
       type: 'Feature',
-      // rank: кто первым получает место под пин — мои «хочу», потом события, потом остальные (порядок стабильный)
-      properties: { id: p.id, cat: p.category ?? 'culture', name: p.name, liked: reactions[p.id] === 'want', rank: (reactions[p.id] === 'want' ? 0 : p.event ? 1 : 2) + i / 1000, ...(shortWhen(p.event) ? { when: shortWhen(p.event) } : {}) },
+      // rank: кто первым получает место под пин. Мэтчи, мои «хочу», партнёры и крупные события, события, остальные
+      properties: (() => {
+        const m = matchBy.get(p.id)
+        const liked = reactions[p.id] === 'want'
+        const big = !!(p.partner || p.big)
+        const sub = m ? `Мэтч: ${m.friends.map((x) => x.name).join(', ')}` : shortWhen(p.event)
+        return { id: p.id, cat: p.category ?? 'culture', name: p.name, liked, big, match: !!m, rank: (m ? 0 : liked ? 1 : big ? 2 : p.event ? 3 : 4) + i / 1000, ...(sub ? { sub } : {}) }
+      })(),
       geometry: { type: 'Point', coordinates: p.ll },
     })),
-  }), [visible, reactions])
+  }), [visible, reactions, matchBy])
   const dataRef = useRef(data)
   dataRef.current = data
 
@@ -200,7 +213,7 @@ export function MapScreen({ active }: { active: boolean }) {
   // Фильтр по категории: если подходящих мест почти не видно, показываем их все
   useEffect(() => {
     const m = map.current
-    if (!m || !loaded || !cat) return
+    if (!m || !loaded || (!cat && f === NO_FILTERS)) return
     // выбранное место не из этой категории — закрываем его карточку, чтобы были видны результаты
     if (selRef.current && !visible.some((p) => p.id === selRef.current)) setSel(null)
     if (!visible.length) return
@@ -212,7 +225,7 @@ export function MapScreen({ active }: { active: boolean }) {
     for (const p of visible) bb.extend(p.ll)
     m.fitBounds(bb, { padding: { top: 230, bottom: 160, left: 60, right: 120 }, maxZoom: 15.5, duration: 800 })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cat, loaded])
+  }, [cat, f, loaded])
 
   // «Показать на карте» со страницы места: сбрасываем фильтры и выделяем место
   useEffect(() => {
@@ -270,8 +283,11 @@ export function MapScreen({ active }: { active: boolean }) {
       </div>
 
       <div className="map-chips">
-        <button className={`chip-toggle solid ${!cat ? 'on' : ''}`} onClick={() => setCat(null)}>Все · {places.length}</button>
+        <button className={`chip-toggle solid filter-chip ${filtersCount(f) ? 'on' : ''}`} onClick={() => setFilterOpen(true)} aria-label="Фильтры"><Icon n="filter" s={18} />{filtersCount(f) ? filtersCount(f) : 'Фильтры'}</button>
+        <button className={`chip-toggle solid ${!cat ? 'on' : ''}`} onClick={() => setCat(null)}>Все {places.length}</button>
+        <button className={`chip-toggle solid ${cat === 'match' ? 'on' : ''}`} onClick={() => setCat(cat === 'match' ? null : 'match')}><i className="chip-dot" style={{ background: 'var(--mint)' }} />Мэтчи с друзьями</button>
         <button className={`chip-toggle solid ${cat === 'liked' ? 'on' : ''}`} onClick={() => setCat(cat === 'liked' ? null : 'liked')}><Icon n="heart" s={16} /> Мои «хочу»</button>
+        <button className={`chip-toggle solid ${cat === 'partner' ? 'on' : ''}`} onClick={() => setCat(cat === 'partner' ? null : 'partner')}><i className="chip-dot" style={{ background: 'var(--red)' }} />Партнёры Альфы</button>
         {cats.map((c) => (
           <button key={c} className={`chip-toggle solid ${cat === c ? 'on' : ''}`} onClick={() => setCat(cat === c ? null : c)}>
             <i className="chip-dot" style={{ background: CAT_COLOR[c] }} />{CATEGORY_LABEL[c]}
@@ -279,10 +295,10 @@ export function MapScreen({ active }: { active: boolean }) {
         ))}
       </div>
 
-      {cat && !visible.length && <div className="map-legend">{cat === 'liked' ? 'Пока нет «хочу» — отмечайте места в ленте' : 'В этой категории пока пусто'}</div>}
+      {cat && !visible.length && <div className="map-legend">{cat === 'liked' ? 'Пока нет «хочу». Отмечайте места в ленте' : cat === 'match' ? 'Мэтчей пока нет. Они появятся, когда друзья лайкнут то же, что и вы' : 'Под эти условия мест нет'}</div>}
       <AnimatePresence>
         {far && !selected && !(cat && !visible.length) && (
-          <motion.div className="map-legend" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}><i />Где сегодня хотят пойти</motion.div>
+          <motion.div className="map-legend" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}><i />Зоны активности</motion.div>
         )}
       </AnimatePresence>
 
@@ -297,7 +313,12 @@ export function MapScreen({ active }: { active: boolean }) {
       </div>
 
       <AnimatePresence>
+        {filterOpen && <FilterSheet f={f} all={places} onChange={setF} onClose={() => setFilterOpen(false)} />}
+      </AnimatePresence>
+
+      <AnimatePresence>
         {selected && <MapSheet key={selected.id} p={selected} liked={reactions[selected.id] === 'want'} big={sheetBig} setBig={setSheetBig}
+          compat={b.compat(selected.id)} friends={matchBy.get(selected.id)?.friends ?? []}
           onClose={() => setSel(null)}
           onLike={() => {
             const liked = reactions[selected.id] === 'want'
@@ -312,7 +333,7 @@ export function MapScreen({ active }: { active: boolean }) {
 }
 
 /** Шторка места как в Яндекс Картах: превью → половина экрана → полная страница места */
-function MapSheet({ p, liked, big, setBig, onLike, onOpen, onClose }: { p: Place; liked: boolean; big: boolean; setBig: (v: boolean) => void; onLike: () => void; onOpen: () => void; onClose: () => void }) {
+function MapSheet({ p, liked, big, setBig, onLike, onOpen, onClose, compat, friends }: { p: Place; liked: boolean; big: boolean; setBig: (v: boolean) => void; onLike: () => void; onOpen: () => void; onClose: () => void; compat: number; friends: { id: string; name: string; color: string }[] }) {
   useEffect(() => () => setBig(false), [setBig])
   const n = Math.min(photoCount(p), 3)
   const onDragEnd = (_: unknown, i: PanInfo) => {
@@ -331,8 +352,14 @@ function MapSheet({ p, liked, big, setBig, onLike, onOpen, onClose }: { p: Place
         <div className="col gap-6 grow min0">
           <Sticker size="s" bg={p.category ? CAT_COLOR[p.category] : 'var(--lilac)'} rot={-2}>{p.type}</Sticker>
           <b className="t-28 ellipsis">{p.name}</b>
-          <span className="muted ellipsis">{[p.event, p.metro && `м. ${p.metro}`, p.dist, p.price].filter(Boolean).join(' · ')}</span>
+          <span className="muted ellipsis">{p.event ? `${p.event}, ` : ''}{p.dist} от отеля{p.price ? `, ${p.price}` : ''}</span>
         </div>
+      </motion.div>
+      <motion.div layout="position" className="sheet-badges">
+        <span className="sb taste"><b>{compat}%</b> по вашему вкусу</span>
+        {friends.length > 0 && <span className="sb match"><AvatarStack users={friends} size={26} ring="var(--mint)" />Мэтч: {friends.map((x) => x.name).join(', ')}</span>}
+        {p.partner && <span className="sb alfa">Кешбэк 7% картой Альфы</span>}
+        <span className="sb">{p.partner ? 'NFC-метка на входе' : 'Штамп по оплате картой'}</span>
       </motion.div>
       {big && (
         <motion.div className="col gap-16" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }}>
