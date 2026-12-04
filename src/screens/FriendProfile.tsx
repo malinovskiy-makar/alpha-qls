@@ -25,7 +25,7 @@ export function FriendProfile({ id }: { id: string }) {
         <span className="big-avatar" style={{ background: f.color }}>{f.name[0]}</span>
         <div className="col gap-6">
           <h1 className="display-xl">{f.name}</h1>
-          <span className="muted l">В Мэтче {f.since} · {f.area}</span>
+          <span className="muted l">В Мэтче {f.since}, район {f.area}</span>
         </div>
       </div>
 
@@ -44,7 +44,7 @@ export function FriendProfile({ id }: { id: string }) {
       <p className="muted row gap-10"><Icon n="lock" s={18} /> Видны только совпадения. Остальные лайки скрыты.</p>
 
       <div className="row between baseline">
-        <h2 className="h2">Ваши общие «хочу» · {c.places.length}</h2>
+        <h2 className="h2">Общие «хочу»: {c.places.length}</h2>
         <span className="muted">Любит: {f.likes.map((k) => CATEGORY_LABEL[k].toLowerCase()).join(', ')}</span>
       </div>
       {c.places.length ? (
@@ -62,7 +62,7 @@ export function FriendProfile({ id }: { id: string }) {
 
       <div className="grid-2">
         <button className="btn red" onClick={() => company && nav.push({ kind: 'group', id: company.id })}><Icon n="heart" s={22} /> Выбрать вместе</button>
-        <button className="btn light" disabled={!plan} onClick={() => plan && nav.push({ kind: 'plan', id: plan.id })}><Icon n="cal" s={22} /> Позвать в план</button>
+        <button className="btn light" disabled={!plan} onClick={() => plan && nav.push({ kind: 'plan', id: plan.id })}><Icon n="cal" s={22} /> Предложить встречу</button>
       </div>
     </div>
   )

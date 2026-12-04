@@ -2,15 +2,22 @@
 // Когда появится общий бэкенд (лайки видны между iPad, компании), пишем второй класс
 // с тем же интерфейсом Backend и меняем одну строку внизу файла. Экраны трогать не нужно.
 
-import { PLACES, placeById, type Place } from '../data/places'
+import { PLACES, kmFromHilton, placeById, type Category, type Place } from '../data/places'
+import { facets } from '../data/facets'
 import { DEMO_COMPANIES, DEMO_FRIENDS, type Company, type Friend } from '../data/people'
 
 export type User = { id: string; name: string; color: string }
 export type Reaction = 'want' | 'nope'
 export type Match = { place: Place; friends: Friend[]; at: number }
 export type Slot = { id: string; title: string; time: string; day: string; weekday: string; votes: string[] }
-export type Plan = { placeId: string; slots: Slot[]; agreed: string | null; rsvp: 'go' | 'maybe' | 'no' | null }
-export type GroupPick = { place: Place; score: number; yes: number; total: number; why: string }
+export type Rsvp = 'go' | 'maybe' | 'no'
+export type Plan = {
+  placeId: string; slots: Slot[]; agreed: string | null; rsvp: Rsvp | null; cond: string | null
+  /** Ответы друзей: идут, под вопросом (с условием) или не смогут */
+  friends: { id: string; rsvp: Rsvp; cond?: string }[]
+}
+export type GroupPick = { place: Place; score: number; yes: number; total: number; why: string; who: string[] }
+export type GroupTest = { budget: number; near: number; no: Category[] }
 
 export interface Backend {
   me(): User
@@ -37,8 +44,14 @@ export interface Backend {
   plan(placeId: string): Plan
   vote(placeId: string, slotId: string): void
   agree(placeId: string, slotId: string): void
-  rsvp(placeId: string, r: Plan['rsvp']): void
+  rsvp(placeId: string, r: Plan['rsvp'], cond?: string | null): void
+  /** Своё время: через сколько дней и часть дня */
+  addSlot(placeId: string, dayOffset: number, part: 'morning' | 'day' | 'evening'): void
   groupPick(companyId: string): GroupPick[]
+  /** Общая колода компании: 20 карточек под ответы короткого теста */
+  groupDeck(companyId: string, test: GroupTest): Place[]
+  /** Итог: больше всего «да» побеждает, ничья решается вкусом компании */
+  groupResult(companyId: string, deck: string[], myYes: string[]): GroupPick[]
   stamps(): string[]
   sound(): boolean
   setSound(on: boolean): void
@@ -51,11 +64,15 @@ type Saved = {
   name: string
   reactions: Record<string, Reaction>
   matchedAt: Record<string, number>
-  plans: Record<string, { mine: string[]; agreed: string | null; rsvp: Plan['rsvp'] }>
+  plans: Record<string, SavedPlan>
   visited: Record<string, number>
   sound: boolean
   seed: number
 }
+
+type SavedPlan = { mine: string[]; agreed: string | null; rsvp: Plan['rsvp']; cond?: string | null; custom?: { d: number; part: 'morning' | 'day' | 'evening' }[] }
+const PART = { morning: ['утро', '10:00–13:00'], day: ['день', '13:00–17:00'], evening: ['вечер', '19:00–22:00'] } as const
+const CONDS = ['если успею с работы', 'если будет столик', 'если недорого', 'если пойдёт кто-то ещё']
 
 const fresh = (): Saved => ({
   name: 'Вы', reactions: {}, matchedAt: {}, plans: {}, visited: {}, sound: true,
@@ -215,21 +232,33 @@ class LocalBackend implements Backend {
     const wants = mine.filter(([, r]) => r === 'want').map(([id]) => placeById(id)!)
     const inTaste = wants.filter((p) => p.category && f.likes.includes(p.category)).length
     const pct = Math.round(((inTaste + places.length * 2 + 2) / (wants.length + places.length * 2 + 4)) * 100)
-    return { places, pct: Math.min(96, Math.max(34, pct)), cards }
+    // Пока свайпов мало, опираемся на анкету друга: стартовое совпадение 52–86%
+    const prior = 52 + Math.round(hash01(this.s.seed + ':f:' + friendId) * 34)
+    const k = Math.min(1, wants.length / 8)
+    return { places, pct: Math.min(96, Math.max(34, Math.round(prior * (1 - k) + pct * k))), cards }
   }
 
   plan(placeId: string): Plan {
-    const saved = this.s.plans[placeId] ?? { mine: [], agreed: null, rsvp: null }
+    const saved: SavedPlan = this.s.plans[placeId] ?? { mine: [], agreed: null, rsvp: null }
     const friends = this.friendsWanting(placeId)
-    const slots = slotsFromToday().map((sl) => {
+    const now = new Date()
+    const custom = (saved.custom ?? []).map(({ d, part }) => {
+      const x = new Date(now); x.setDate(now.getDate() + d)
+      return { id: `c${d}${part}`, title: `${d === 0 ? 'Сегодня' : d === 1 ? 'Завтра' : WEEKDAY_FULL[x.getDay()]}, ${PART[part][0]}`, time: PART[part][1], day: String(x.getDate()), weekday: WEEKDAY[x.getDay()] }
+    })
+    const slots = [...slotsFromToday(), ...custom].map((sl) => {
       const votes = friends.filter((f) => hash01(f.id + sl.id + placeId) < 0.55).map((f) => f.id)
       if (saved.mine.includes(sl.id)) votes.unshift('me')
       return { ...sl, votes }
     })
-    return { placeId, slots, agreed: saved.agreed, rsvp: saved.rsvp }
+    const fr = friends.map((f) => {
+      const h = hash01(f.id + ':rsvp:' + placeId)
+      return h < 0.62 ? { id: f.id, rsvp: 'go' as Rsvp } : h < 0.88 ? { id: f.id, rsvp: 'maybe' as Rsvp, cond: CONDS[Math.floor(h * 100) % CONDS.length] } : { id: f.id, rsvp: 'no' as Rsvp }
+    })
+    return { placeId, slots, agreed: saved.agreed, rsvp: saved.rsvp, cond: saved.cond ?? null, friends: fr }
   }
 
-  private savePlan(placeId: string, patch: Partial<Saved['plans'][string]>) {
+  private savePlan(placeId: string, patch: Partial<SavedPlan>) {
     const cur = this.s.plans[placeId] ?? { mine: [], agreed: null, rsvp: null }
     this.commit({ plans: { ...this.s.plans, [placeId]: { ...cur, ...patch } } })
   }
@@ -239,7 +268,17 @@ class LocalBackend implements Backend {
     this.savePlan(placeId, { mine: mine.includes(slotId) ? mine.filter((x) => x !== slotId) : [...mine, slotId] })
   }
   agree(placeId: string, slotId: string) { this.savePlan(placeId, { agreed: slotId, rsvp: 'go' }) }
-  rsvp(placeId: string, r: Plan['rsvp']) { this.savePlan(placeId, { rsvp: r }) }
+  rsvp(placeId: string, r: Plan['rsvp'], cond: string | null = null) {
+    // «Не смогу» снимает мои голоса за время: так друзья видят честную картину
+    this.savePlan(placeId, r === 'no' ? { rsvp: r, cond: null, mine: [] } : { rsvp: r, cond: r === 'maybe' ? cond : null })
+  }
+  addSlot(placeId: string, d: number, part: 'morning' | 'day' | 'evening') {
+    const cur = this.s.plans[placeId]?.custom ?? []
+    const id = `c${d}${part}`
+    if (cur.some((c) => `c${c.d}${c.part}` === id)) return
+    const mine = this.s.plans[placeId]?.mine ?? []
+    this.savePlan(placeId, { custom: [...cur, { d, part }], mine: [...mine, id], rsvp: this.s.plans[placeId]?.rsvp === 'no' ? 'go' : this.s.plans[placeId]?.rsvp ?? null })
+  }
 
   /** Выбор всей компанией: голоса участников, ничья решается вкусом компании */
   groupPick(companyId: string): GroupPick[] {
@@ -251,10 +290,32 @@ class LocalBackend implements Backend {
       const yes = members.filter((f) => friendWants(f, p)).length + (this.s.reactions[p.id] === 'want' ? 1 : 0)
       const taste = members.filter((f) => p.category && f.likes.includes(p.category)).length
       const no = this.s.reactions[p.id] === 'nope' ? 1 : 0
-      return { place: p, score: yes * 10 + taste - no * 30, yes, total, why: taste ? `ближе к вкусам ${taste} из ${members.length}` : '' }
+      return { place: p, score: yes * 10 + taste - no * 30, yes, total, who: [], why: taste ? `ближе к вкусам ${taste} из ${members.length}` : '' }
     })
       .sort((a, b) => b.score - a.score)
       .slice(0, 3)
+  }
+
+  groupDeck(companyId: string, t: GroupTest) {
+    const c = DEMO_COMPANIES.find((x) => x.id === companyId)
+    const members = (c?.members ?? []).map((id) => this.friend(id)!).filter(Boolean)
+    const ok = PLACES.filter((p) => (!t.budget || facets(p).budget <= t.budget) && (!t.near || kmFromHilton(p.ll) <= t.near) && !(p.category && t.no.includes(p.category)))
+    // Сначала места, которые нравятся хотя бы двоим, чтобы итог был интересным, потом остальные; порядок стабильный для компании
+    const pop = (p: Place) => members.filter((f) => friendWants(f, p) || (p.category && f.likes.includes(p.category))).length
+    return [...ok].sort((a, z) => pop(z) - pop(a) + (hash01(companyId + a.id) - hash01(companyId + z.id)) * 2).slice(0, 20)
+      .sort((a, z) => hash01(companyId + ':o:' + a.id) - hash01(companyId + ':o:' + z.id))
+  }
+
+  groupResult(companyId: string, deck: string[], myYes: string[]): GroupPick[] {
+    const c = DEMO_COMPANIES.find((x) => x.id === companyId)
+    const members = (c?.members ?? []).map((id) => this.friend(id)!).filter(Boolean)
+    const total = members.length + 1
+    return deck.map((id) => placeById(id)!).filter(Boolean).map((p) => {
+      const who = members.filter((f) => friendWants(f, p) || (p.category && f.likes.includes(p.category) && hash01(f.id + 'g' + p.id) < 0.6)).map((f) => f.id)
+      if (myYes.includes(p.id)) who.unshift('me')
+      const taste = members.filter((f) => p.category && f.likes.includes(p.category)).length
+      return { place: p, score: who.length * 10 + taste, yes: who.length, total, who, why: taste ? `ближе к вкусам ${taste} из ${members.length}` : '' }
+    }).sort((a, z) => z.score - a.score).slice(0, 4)
   }
 
   stamps() { return ['katok', 'kochegar', 'dali'] }
