@@ -7,6 +7,9 @@ import type { StyleSpecification, ExpressionSpecification } from 'maplibre-gl'
 const LANDMARK = ['attraction', 'park', 'museum', 'theatre', 'castle', 'monument', 'art_gallery', 'cinema', 'stadium', 'zoo', 'place_of_worship']
 const NAME: ExpressionSpecification = ['coalesce', ['get', 'name:ru'], ['get', 'name']]
 const HALO = '#141317'
+// Случайные подписи из OSM, которые путают на демо (например, магазин «Oleg Gruz»)
+const JUNK = ['Oleg Gruz', 'Олег Груз']
+const NOT_JUNK: ExpressionSpecification = ['all', ...['name', 'name:ru', 'name:latin', 'name_en', 'name:en'].map((k) => ['!', ['in', ['coalesce', ['get', k], ''], ['literal', JUNK]]])] as ExpressionSpecification
 const LABEL: ExpressionSpecification = ['format', ['get', 'name'], {}, ['case', ['has', 'sub'], '\n', ''], {}, ['coalesce', ['get', 'sub'], ''], { 'font-scale': 0.82, 'text-color': ['case', ['get', 'match'], '#A0FAC6', '#FFCF99'] }]
 // Цвета категорий (те же, что у пинов в mapIcons)
 const CAT: Record<string, string> = {
@@ -65,7 +68,8 @@ export function mapStyle(base: string): StyleSpecification {
         paint: {
           'fill-extrusion-color': ['interpolate', ['linear'], ['coalesce', ['get', 'render_height'], 10], 0, '#2A292F', 25, '#312F37', 60, '#3A3841', 150, '#46434E'],
           'fill-extrusion-height': ['interpolate', ['linear'], ['zoom'], 15, 0, 15.6, ['coalesce', ['get', 'render_height'], 10]],
-          'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
+          // Основание всегда с земли: у частей зданий в тайлах нет нижнего объёма, и они «висят» в воздухе
+          'fill-extrusion-base': 0,
           'fill-extrusion-opacity': 0.92,
           'fill-extrusion-vertical-gradient': true,
         },
@@ -91,13 +95,13 @@ export function mapStyle(base: string): StyleSpecification {
       {
         // Достопримечательности, парки, музеи и театры: центр не выглядит пустым уже с 14-го зума
         id: 'landmark', type: 'symbol', source: 'omt', 'source-layer': 'poi', minzoom: 14,
-        filter: ['all', ['has', 'name'], ['in', ['get', 'class'], ['literal', LANDMARK]], ['<=', ['get', 'rank'], ['step', ['zoom'], 6, 15, 12, 16, 30]]],
+        filter: ['all', ['has', 'name'], NOT_JUNK, ['in', ['get', 'class'], ['literal', LANDMARK]], ['<=', ['get', 'rank'], ['step', ['zoom'], 6, 15, 12, 16, 30]]],
         layout: { 'icon-image': 'poi-dot', 'text-field': NAME, 'text-font': ['Noto Sans Regular'], 'text-size': ['interpolate', ['linear'], ['zoom'], 14, 11, 17, 12.5], 'text-anchor': 'left', 'text-offset': [0.7, 0], 'text-max-width': 9, 'text-optional': true, 'symbol-sort-key': ['get', 'rank'], 'text-padding': 6 },
         paint: { 'text-color': '#B7AFC4', 'text-halo-color': HALO, 'text-halo-width': 1.3 },
       },
       {
         id: 'poi', type: 'symbol', source: 'omt', 'source-layer': 'poi', minzoom: 16,
-        filter: ['all', ['has', 'name'], ['<=', ['get', 'rank'], 24], ['!', ['in', ['get', 'class'], ['literal', ['railway', 'entrance', 'bus', 'parking', 'gate', 'lift_gate', 'atm', 'office', ...LANDMARK]]]]],
+        filter: ['all', ['has', 'name'], NOT_JUNK, ['<=', ['get', 'rank'], 24], ['!', ['in', ['get', 'class'], ['literal', ['railway', 'entrance', 'bus', 'parking', 'gate', 'lift_gate', 'atm', 'office', ...LANDMARK]]]]],
         layout: { 'icon-image': 'poi-dot', 'text-field': NAME, 'text-font': ['Noto Sans Regular'], 'text-size': 11, 'text-anchor': 'left', 'text-offset': [0.7, 0], 'text-max-width': 8, 'text-optional': true, 'symbol-sort-key': ['get', 'rank'] },
         paint: { 'text-color': '#7D7783', 'text-halo-color': HALO, 'text-halo-width': 1.2 },
       },
@@ -147,11 +151,6 @@ export function mapStyle(base: string): StyleSpecification {
           'text-font': ['Noto Sans Bold'], 'text-size': ['case', ['get', 'big'], 14, 13], 'text-anchor': 'left', 'text-justify': 'left', 'text-offset': ['case', ['get', 'big'], ['literal', [1.75, 0]], ['literal', [1.35, 0]]],
           'text-max-width': 10, 'text-optional': true, 'text-padding': 3,
         },
-        paint: { 'text-color': '#F2F3F5', 'text-halo-color': '#121213', 'text-halo-width': 1.8 },
-      },
-      {
-        id: 'hotel', type: 'symbol', source: 'hotel',
-        layout: { 'icon-image': 'hotel', 'icon-allow-overlap': true, 'text-field': 'Hilton', 'text-font': ['Noto Sans Bold'], 'text-size': 13, 'text-anchor': 'left', 'text-offset': [1.4, 0], 'text-optional': true },
         paint: { 'text-color': '#F2F3F5', 'text-halo-color': '#121213', 'text-halo-width': 1.8 },
       },
       {

@@ -4,9 +4,10 @@ import { Photo } from '../components/Photo'
 import { Icon } from '../components/Icon'
 import { Avatar, AvatarStack } from '../components/Avatar'
 import { Sticker } from '../components/Sticker'
+import { MatchLogo, Metro, Price } from '../components/Brand'
 import { useBackend } from '../lib/useBackend'
 import { useNav } from '../lib/nav'
-import { celebrate, sound, spark } from '../lib/feedback'
+import { celebrate, sound } from '../lib/feedback'
 import { CATEGORY_LABEL, photoCount, type Category, type Place, fromWhere } from '../data/places'
 import { NO_FILTERS, QUICK, filtersCount, passes, type Filters, type Who } from '../data/facets'
 import type { Match } from '../lib/backend'
@@ -17,6 +18,8 @@ const TAGS = ['var(--mint)', 'var(--peach)', 'var(--lilac)']
 const TAG_FG = ['#0E2A1A', '#3A2208', '#2A1240']
 const TAG_ROT = [-3, 2, -1.5]
 
+// Лента как на слайде 9 деки: карточка на весь экран до таб-бара, всё остальное поверх фото.
+// Кнопок «хочу / не моё» нет: свайп вправо и влево, а на первой карточке один раз показываем подсказку рукой.
 export function Feed() {
   const b = useBackend()
   const nav = useNav()
@@ -24,18 +27,19 @@ export function Feed() {
   const [filterOpen, setFilterOpen] = useState(false)
   const [rating, setRating] = useState<Place | null>(null)
   const [match, setMatch] = useState<Match | null>(null)
+  const [open, setOpen] = useState(false)
   const all = b.deck()
-  const filtered = f !== NO_FILTERS
+  const filtered = f !== NO_FILTERS && (filtersCount(f) > 0 || f.quick.length > 0)
   const deck = filtered ? all.filter((p) => passes(p, f)) : all
   const top = deck[0]
   const next = deck[1]
+  const firstTime = Object.keys(b.myReactions()).length === 0
 
   const x = useMotionValue(0)
   const y = useMotionValue(0)
   const busy = useRef(false)
   const stage = useRef<HTMLDivElement>(null)
-  const wantBtn = useRef<HTMLButtonElement>(null)
-  // Порог — пятая часть ширины карточки (не меньше 110 px), как в брендбуке
+  // Порог — пятая часть ширины экрана (не меньше 110 px)
   const T = useMemo(() => Math.max(110, Math.min(window.innerWidth, 1024) * 0.2), [])
 
   const want = useTransform(x, [0, T], [0, 1], { clamp: true })
@@ -44,9 +48,10 @@ export function Feed() {
   const commit = (dir: 1 | -1, velocity = 0) => {
     if (busy.current || !top) return
     busy.current = true
+    setOpen(false)
     const w = stage.current?.offsetWidth ?? 800
-    if (dir > 0) { sound.want(); spark(wantBtn.current) } else sound.nope()
-    animate(x, dir * w * 1.6, { type: 'spring', bounce: 0, visualDuration: 0.34, velocity: dir * Math.max(Math.abs(velocity), 1400) })
+    if (dir > 0) sound.want(); else sound.nope()
+    animate(x, dir * w * 1.5, { type: 'spring', bounce: 0, visualDuration: 0.34, velocity: dir * Math.max(Math.abs(velocity), 1400) })
     animate(y, y.get() + 30, { duration: 0.34 })
     const id = top.id
     setTimeout(() => {
@@ -78,46 +83,26 @@ export function Feed() {
     if (!rating) return
     const id = rating.id
     setRating(null)
+    setOpen(false)
     sound.tap()
-    animate(y, -900, { type: 'spring', bounce: 0, visualDuration: 0.4 })
+    animate(y, -1400, { type: 'spring', bounce: 0, visualDuration: 0.4 })
     setTimeout(() => { b.visit(id, score); x.jump(0); y.jump(0); nav.toast(score >= 4 ? 'Спасибо! Покажем больше похожих мест' : 'Спасибо! Похожие места будут попадаться реже') }, 320)
+  }
+
+  const toggleQuick = (k: (typeof QUICK)[number][0]) => {
+    sound.tap()
+    setF({ ...f, quick: f.quick.includes(k) ? f.quick.filter((q) => q !== k) : [...f.quick, k] })
   }
 
   return (
     <div className="screen feed">
-      <GlowLayer amt={want} rgb={WANT} side="right" />
-      <GlowLayer amt={nope} rgb={NOPE} side="left" />
-
-      <header className="feed-head">
-        <div className="wordmark-wrap">
-          <span className="wordmark">alfa <span className="wordmark-tag">match</span></span>
-          <span className="caption">в приложении Альфа-Банка</span>
-        </div>
-        <div className="row gap-12">
-          <button className="pill-btn" onClick={() => nav.openLikes('match')} aria-label="Мои мэтчи">
-            {matchFriends.length ? <AvatarStack users={matchFriends} size={32} ring="var(--s2)" /> : <span className="pill-ic"><Icon n="heart" s={16} /></span>}
-            {matches.length ? `${matches.length} ${plural(matches.length, 'мэтч', 'мэтча', 'мэтчей')}` : 'Мэтчей пока нет'}
-          </button>
-          <button className={`icon-btn ${nf ? 'on' : ''}`} aria-label="Фильтры" onClick={() => setFilterOpen(true)}>
-            <Icon n="filter" s={22} />{nf > 0 && <span className="dot-count">{nf}</span>}
-          </button>
-        </div>
-      </header>
-
-      <div className="quick-row" role="toolbar" aria-label="Быстрый выбор">
-        {QUICK.map(([k, label]) => (
-          <button key={k} className={`quick ${f.quick === k ? 'on' : ''}`} aria-pressed={f.quick === k}
-            onClick={() => { sound.tap(); setF({ ...f, quick: f.quick === k ? null : k }) }}>{label}</button>
-        ))}
-      </div>
-
       <div className="stage" ref={stage}>
         {!top ? (
           <div className="empty">
             <Sticker bg="var(--lime)" fg="#1F2A05" size="l" rot={-3}>Всё пролистано</Sticker>
-            <p className="muted">{filtered ? 'Под эти условия карточки закончились.' : 'Загляните в лайки: там ваши мэтчи с компанией.'}</p>
+            <p className="muted">{filtered ? 'Под эти подборки карточки закончились.' : 'Загляните в лайки: там ваши мэтчи с компанией.'}</p>
             {filtered ? (
-              <button className="btn light" onClick={() => setF(NO_FILTERS)}>Сбросить фильтры</button>
+              <button className="btn light" onClick={() => setF(NO_FILTERS)}>Сбросить подборки</button>
             ) : (
               <button className="btn light" onClick={() => Object.entries(b.myReactions()).forEach(([id, r]) => r === 'nope' && b.react(id, null))}>
                 <Icon n="reset" s={20} /> Вернуть пропущенные
@@ -127,18 +112,39 @@ export function Feed() {
         ) : (
           <>
             {next && <UnderCard key={'u' + next.id} p={next} x={x} T={T} />}
-            <SwipeCard key={top.id} p={top} x={x} y={y} T={T} want={want} nope={nope}
-              onCommit={commit} onOpen={() => nav.push({ kind: 'place', id: top.id })} />
+            <SwipeCard key={top.id} p={top} x={x} y={y} T={T} want={want} nope={nope} open={open} setOpen={setOpen}
+              onCommit={commit} onInfo={() => nav.push({ kind: 'place', id: top.id })} onVisited={() => setRating(top)} />
           </>
         )}
+        <GlowLayer amt={want} rgb={WANT} side="right" />
+        <GlowLayer amt={nope} rgb={NOPE} side="left" />
+        {top && firstTime && !open && <SwipeHint />}
       </div>
 
-      <div className="swipe-actions">
-        <button className="side-action" disabled={!top} onClick={() => top && setRating(top)}><span className="icon-btn l"><Icon n="check" s={26} w={2.4} /></span>Уже был</button>
-        <RoundAction label="Не моё" amt={nope} rgb={NOPE} disabled={!top} onClick={() => commit(-1)}><Icon n="x" s={36} w={2.6} /></RoundAction>
-        <RoundAction label="Хочу" amt={want} rgb={WANT} disabled={!top} onClick={() => commit(1)} btnRef={wantBtn}><Icon n="heart" s={38} /></RoundAction>
-        <button className="side-action" disabled={!top} onClick={() => top && nav.push({ kind: 'place', id: top.id })}><span className="icon-btn l"><Icon n="info" s={26} /></span>Подробнее</button>
-      </div>
+      <header className="feed-top">
+        <div className="feed-head">
+          <MatchLogo />
+          <div className="row gap-12">
+            <button className="pill-btn glass" onClick={() => nav.openLikes('match')} aria-label="Мои мэтчи">
+              {matchFriends.length ? <AvatarStack users={matchFriends} size={32} ring="rgba(20,20,22,.9)" /> : <span className="pill-ic"><Icon n="heart" s={16} /></span>}
+              {matches.length ? `${matches.length} ${plural(matches.length, 'мэтч', 'мэтча', 'мэтчей')}` : 'Мэтчей пока нет'}
+            </button>
+            <button className={`icon-btn glass ${nf ? 'on' : ''}`} aria-label="Фильтры" onClick={() => setFilterOpen(true)}>
+              <Icon n="filter" s={22} />{nf > 0 && <span className="dot-count">{nf}</span>}
+            </button>
+          </div>
+        </div>
+        <div className="quick-row" role="toolbar" aria-label="Подборки">
+          {QUICK.map(([k, label]) => {
+            const on = f.quick.includes(k)
+            return (
+              <button key={k} className={`quick ${on ? 'on' : ''} ${k === 'partners' ? 'alfa' : ''}`} aria-pressed={on} onClick={() => toggleQuick(k)}>
+                {on && <Icon n="check" s={16} w={3} />}{label}
+              </button>
+            )
+          })}
+        </div>
+      </header>
 
       <AnimatePresence>
         {filterOpen && <FilterSheet f={f} all={all} onChange={setF} onClose={() => setFilterOpen(false)} />}
@@ -159,64 +165,57 @@ export function Feed() {
   )
 }
 
-function GlowLayer({ amt, rgb, side }: { amt: MotionValue<number>; rgb: string; side: 'left' | 'right' }) {
+/** Подсказка на первой карточке: рука качается влево-вправо, по краям «не моё» и «хочу». Пропадает после первого свайпа */
+function SwipeHint() {
   return (
-    <motion.div aria-hidden="true" className="glow"
-      style={{ opacity: amt, background: `radial-gradient(75% 60% at ${side === 'right' ? '100%' : '0%'} 45%, rgba(${rgb},.55), rgba(${rgb},0) 72%)` }} />
+    <div className="swipe-hint" aria-hidden="true">
+      <span className="hint-side nope">Не моё</span>
+      <motion.span className="hint-hand" animate={{ x: ['0rem', '-5rem', '0rem', '5rem', '0rem'], rotate: [0, -12, 0, 12, 0] }}
+        transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut', repeatDelay: 0.4 }}>
+        <svg viewBox="0 0 48 48" width="100%" height="100%"><path fill="#fff" stroke="#121213" strokeWidth="2" strokeLinejoin="round" d="M19 6.5a3.5 3.5 0 0 1 7 0V22l1-.9V18a3.4 3.4 0 0 1 6.8 0v4l.9-.6a3.3 3.3 0 0 1 5.3 2.6v9.5C40 40 35.7 45 29.5 45h-4.2c-3.6 0-6.4-1.5-8.6-4.3L9.4 31.3a3.4 3.4 0 0 1 5.2-4.3L19 31Z" /></svg>
+      </motion.span>
+      <span className="hint-side want">Хочу</span>
+    </div>
   )
 }
 
-function RoundAction({ label, amt, rgb, onClick, children, disabled, btnRef }:
-  { label: string; amt: MotionValue<number>; rgb: string; onClick: () => void; children: React.ReactNode; disabled?: boolean; btnRef?: React.Ref<HTMLButtonElement> }) {
-  const bg = useTransform(amt, (v) => `rgba(${rgb},${(0.1 + 0.9 * v).toFixed(3)})`)
-  const color = useTransform(amt, (v) => (v > 0.5 ? '#FFFFFF' : `rgb(${rgb})`))
-  const scale = useTransform(amt, (v) => 1 + 0.12 * v)
-  const shadow = useTransform(amt, (v) => `0 0 ${Math.round(50 * v)}px rgba(${rgb},${(0.7 * v).toFixed(2)})`)
+function GlowLayer({ amt, rgb, side }: { amt: MotionValue<number>; rgb: string; side: 'left' | 'right' }) {
   return (
-    <motion.button ref={btnRef} className="round-action" aria-label={label} disabled={disabled} onClick={onClick}
-      style={{ background: bg, color, scale, boxShadow: shadow, borderColor: `rgba(${rgb},.55)` }}
-      whileTap={{ scale: 0.9 }}>
-      {children}
-    </motion.button>
+    <motion.div aria-hidden="true" className="glow"
+      style={{ opacity: amt, background: `radial-gradient(70% 55% at ${side === 'right' ? '100%' : '0%'} 50%, rgba(${rgb},.6), rgba(${rgb},0) 72%)` }} />
   )
 }
 
 function UnderCard({ p, x, T }: { p: Place; x: MotionValue<number>; T: number }) {
-  const scale = useTransform(x, (v) => 0.95 + 0.05 * Math.min(1, Math.abs(v) / T))
-  const opacity = useTransform(x, (v) => 0.55 + 0.45 * Math.min(1, Math.abs(v) / T))
-  const ty = useTransform(x, (v) => 16 * (1 - Math.min(1, Math.abs(v) / T)))
+  const scale = useTransform(x, (v) => 0.94 + 0.06 * Math.min(1, Math.abs(v) / T))
+  const opacity = useTransform(x, (v) => 0.5 + 0.5 * Math.min(1, Math.abs(v) / T))
   return (
-    <motion.div className="swipe-card under" aria-hidden="true" style={{ scale, opacity, y: ty }}>
+    <motion.div className="swipe-card under" aria-hidden="true" style={{ scale, opacity }}>
       <Photo p={p} className="card-photo" eager />
       <div className="card-dim" />
     </motion.div>
   )
 }
 
-function SwipeCard({ p, x, y, T, want, nope, onCommit, onOpen }: {
+function SwipeCard({ p, x, y, T, want, nope, open, setOpen, onCommit, onInfo, onVisited }: {
   p: Place; x: MotionValue<number>; y: MotionValue<number>; T: number
-  want: MotionValue<number>; nope: MotionValue<number>
-  onCommit: (dir: 1 | -1, v?: number) => void; onOpen: () => void
+  want: MotionValue<number>; nope: MotionValue<number>; open: boolean; setOpen: (v: boolean) => void
+  onCommit: (dir: 1 | -1, v?: number) => void; onInfo: () => void; onVisited: () => void
 }) {
   const ref = useRef<HTMLElement>(null)
   const grab = useRef(1) // за верх карточки — наклон в одну сторону, за низ — в другую
   const dragged = useRef(false) // после перетаскивания отпускание не считается тапом
   const [photo, setPhoto] = useState(0)
   const n = photoCount(p)
-  const rotate = useTransform(x, (v) => -1.2 + (v / ((ref.current?.offsetWidth ?? 760) / 2)) * 14 * grab.current)
+  // В покое карточка стоит ровно: малый наклон даёт «ступеньки» на краях
+  const rotate = useTransform(x, (v) => (v / ((ref.current?.offsetWidth ?? 760) / 2)) * 12 * grab.current)
   const wantStamp = useTransform(x, [20, T * 0.8], [0, 1], { clamp: true })
   const nopeStamp = useTransform(x, [-T * 0.8, -20], [1, 0], { clamp: true })
   const stampScaleW = useTransform(wantStamp, [0, 1], [0.8, 1])
   const stampScaleN = useTransform(nopeStamp, [0, 1], [0.8, 1])
-  const shadow = useTransform(x, (v) => {
-    const m = Math.min(1, Math.abs(v) / T)
-    const rgb = v > 0 ? WANT : NOPE
-    return m > 0.01
-      ? `0 30px 70px rgba(0,0,0,.5), 0 0 0 ${(4 * m).toFixed(1)}px rgba(${rgb},${m.toFixed(2)}), 0 0 ${Math.round(110 * m)}px rgba(${rgb},${(0.6 * m).toFixed(2)})`
-      : '0 30px 70px rgba(0,0,0,.5)'
-  })
   const wantTint = useTransform(want, (v) => v * 0.45)
   const nopeTint = useTransform(nope, (v) => v * 0.45)
+  const radius = useTransform(x, (v) => `${Math.min(1, Math.abs(v) / 60) * 2}rem`)
 
   const onDragEnd = (_: unknown, info: PanInfo) => {
     const dx = info.offset.x
@@ -229,12 +228,13 @@ function SwipeCard({ p, x, y, T, want, nope, onCommit, onOpen }: {
     }
   }
 
-  const tags = [p.tags[0], p.tags[1], p.price].filter(Boolean)
-  const badge = p.event ?? (p.partner ? 'Кешбэк Альфы' : p.soon ? 'Скоро закончится' : null)
+  const tags = [p.tags[0], p.tags[1]].filter(Boolean)
+  const badge = p.event ?? (p.soon ? 'Скоро закончится' : null)
+  const about = p.about ?? `${p.type} ${p.metro ? 'у метро ' + p.metro : ''}`.trim()
 
   return (
-    <motion.article ref={ref} className={`swipe-card top ${p.ad ? 'ad' : ''}`} drag dragMomentum={false} dragElastic={1}
-      style={{ x, y, rotate, boxShadow: shadow }}
+    <motion.article ref={ref} className={`swipe-card top ${open ? 'open' : ''}`} drag dragMomentum={false} dragElastic={1}
+      style={{ x, y, rotate, borderRadius: radius }}
       onPointerDown={(e) => {
         const r = ref.current?.getBoundingClientRect()
         grab.current = r && e.clientY > r.top + r.height / 2 ? -1 : 1
@@ -244,44 +244,75 @@ function SwipeCard({ p, x, y, T, want, nope, onCommit, onOpen }: {
       onDragEnd={onDragEnd}
       onTap={(e) => {
         if (dragged.current) return
-        // Края карточки листают фото, середина открывает подробности
+        if ((e.target as HTMLElement).closest('button, .card-about')) return
+        if (open) return setOpen(false)
+        // Края карточки листают фото
         const r = ref.current?.getBoundingClientRect()
         const cx = (e as PointerEvent).clientX
-        if (!r || n < 2 || (cx > r.left + r.width * 0.3 && cx < r.right - r.width * 0.3)) return onOpen()
+        if (!r || n < 2 || (cx > r.left + r.width * 0.3 && cx < r.right - r.width * 0.3)) return
         const right = cx >= r.right - r.width * 0.3
-        // по кругу: после последнего фото снова первое, левее первого — последнее
         setPhoto((i) => (right ? (i + 1) % n : (i - 1 + n) % n))
         sound.tap()
       }}
-      initial={{ scale: 0.96, opacity: 0.6 }} animate={{ scale: 1, opacity: 1 }} transition={{ duration: 0.2 }}>
+      initial={false}>
       <Photo p={p} i={n < 2 ? p.hero : ((p.hero - 1 + photo) % n) + 1} className="card-photo" eager />
-      <div className="shade-top" /><div className="shade-bot" />
+      <div className="shade-top" /><div className={`shade-bot ${open ? 'open' : ''}`} />
       <motion.div className="card-tint" style={{ opacity: wantTint, background: `rgb(${WANT})` }} />
       <motion.div className="card-tint" style={{ opacity: nopeTint, background: `rgb(${NOPE})` }} />
 
-      {n > 1 && (
-        <div className="photo-bars" aria-hidden="true">
-          {Array.from({ length: n }, (_, i) => <i key={i} className={i === photo ? 'on' : ''} />)}
+      <div className="card-head">
+        {n > 1 && (
+          <div className="photo-bars" aria-hidden="true">
+            {Array.from({ length: n }, (_, i) => <i key={i} className={i === photo ? 'on' : ''} />)}
+          </div>
+        )}
+        <div className="card-chips">
+          <Sticker bg="var(--sky)" fg="#0B1F35" rot={-2}>{p.type}</Sticker>
+          {badge && <Sticker bg="var(--peach)" fg="#3A2208" rot={1.5}>{badge}</Sticker>}
+          {p.partner && <span className="chip-alfa">Партнёр Альфы</span>}
         </div>
-      )}
-      <div className="card-chips">
-        <Sticker bg="var(--sky)" fg="#0B1F35" rot={-2}>{p.type}</Sticker>
-        {badge && <span className="chip-dark">{badge}</span>}
-        {p.ad && <span className="ad-label">Реклама</span>}
+        <div className="card-name-row">
+          <h2 className="card-title">{p.name}</h2>
+          <button className="info-btn" aria-label="Подробнее о месте" onClick={onInfo}><Icon n="info" s={26} w={2.2} /></button>
+        </div>
+        <p className="card-addr"><Metro name={p.metro} /><span className="dot-sep" />{p.dist} {fromWhere()}</p>
       </div>
 
       <motion.div className="stamp want" style={{ opacity: wantStamp, scale: stampScaleW, rotate: -12 }} aria-hidden="true">ХОЧУ</motion.div>
       <motion.div className="stamp nope" style={{ opacity: nopeStamp, scale: stampScaleN, rotate: 12 }} aria-hidden="true">НЕ МОЁ</motion.div>
 
       <div className="card-body">
-        <h2 className="card-title">{p.name}</h2>
-        <p className="card-addr"><Icon n="pin" s={18} />{p.metro ? `м. ${p.metro}, ` : ''}{p.dist} {fromWhere()}</p>
         <div className="card-tags">
           {tags.map((t, i) => <Sticker key={t + i} bg={TAGS[i]} fg={TAG_FG[i]} rot={TAG_ROT[i]}>{t}</Sticker>)}
+          <Price p={p} />
         </div>
-        {p.ad && <span className="ad-owner">Реклама. Рекламодатель: {p.ad}</span>}
+        <button className={`card-about ${open ? 'open' : ''}`} aria-expanded={open} onClick={() => { sound.tap(); setOpen(!open) }}>
+          <span className="about-text">{about}</span>
+          {open && (
+            <span className="about-more">
+              {p.hours && <span><Icon n="clock" s={18} />{p.hours}</span>}
+              {p.event && <span><Icon n="cal" s={18} />{p.event}</span>}
+              <span><Icon n="pin" s={18} />{p.addr}</span>
+            </span>
+          )}
+          <span className="about-toggle">{open ? 'Свернуть' : 'Подробнее'}<Icon n="chev" s={16} w={2.6} /></span>
+        </button>
+        <div className="card-foot">
+          {p.ad ? <AdMark name={p.ad} /> : <span />}
+          <button className="been-btn" onClick={onVisited}><Icon n="check" s={18} w={2.6} />Уже был</button>
+        </div>
       </div>
     </motion.article>
+  )
+}
+
+/** Маркировка рекламы по 38-ФЗ: пометка «Реклама», рекламодатель и идентификатор (erid выдаёт ОРД при размещении) */
+export function AdMark({ name }: { name: string }) {
+  const [more, setMore] = useState(false)
+  return (
+    <button className="ad-mark" onClick={() => setMore(!more)} aria-expanded={more}>
+      <b>Реклама</b>{more ? <span>Рекламодатель: {name}. erid присваивается при размещении</span> : <span>· {name}</span>}
+    </button>
   )
 }
 

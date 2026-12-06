@@ -9,7 +9,7 @@ import { StampMark, stampDate } from '../components/StampMark'
 import { TaskRow, XpBar } from '../components/Pass'
 import { useBackend } from '../lib/useBackend'
 import { useNav } from '../lib/nav'
-import { CATEGORY_LABEL, placeById, setOrigin, type Category } from '../data/places'
+import { CATEGORY_LABEL, placeById, type Category } from '../data/places'
 import { DISTRICTS, DISTRICT_GOAL, districtOf, districtPlaces, type District } from '../data/districts'
 import { REWARDS, SEASON, TASKS, daysLeft, levelOf } from '../data/pass'
 import type { Stamp } from '../lib/backend'
@@ -32,16 +32,6 @@ export function Profile() {
   const title = prefs.title ?? autoTitle(b.myReactions())
   const byDistrict = (d: District) => stamps.filter((x) => districtOf(placeById(x.id)!).id === d.id)
   const openTasks = TASKS.filter((t) => t.of(s) < t.goal).slice(0, 2)
-
-  const locate = (to: 'hilton' | 'me') => {
-    if (to === 'hilton') { setOrigin(null); b.setPrefs({ origin: 'hilton' }); return }
-    if (!navigator.geolocation) { nav.toast('Геолокация недоступна, считаем от отеля'); return }
-    navigator.geolocation.getCurrentPosition(
-      (p) => { setOrigin([p.coords.longitude, p.coords.latitude]); b.setPrefs({ origin: 'me' }); nav.toast('Расстояния теперь от вас') },
-      () => nav.toast('Не получилось узнать, где вы. Считаем от отеля'),
-      { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 },
-    )
-  }
 
   return (
     <div className="screen scroll pad profile">
@@ -150,13 +140,6 @@ export function Profile() {
       <section className="col gap-16">
         <h2 className="display-s">Настройки</h2>
         <div className="settings">
-          <div className="setting col-set">
-            <div className="row gap-14"><Icon n="locate" s={22} /><span className="grow">Расстояния считать</span></div>
-            <div className="seg">
-              <button className={`seg-item ${prefs.origin === 'hilton' ? 'on' : ''}`} onClick={() => locate('hilton')}>От отеля Hilton</button>
-              <button className={`seg-item ${prefs.origin === 'me' ? 'on' : ''}`} onClick={() => locate('me')}>Где я сейчас</button>
-            </div>
-          </div>
           <label className="setting">
             <Icon n="phone" s={22} /><span className="grow">Пуш о мэтчах и планах</span>
             <input type="checkbox" role="switch" className="switch" checked={prefs.push} onChange={(e) => b.setPrefs({ push: e.target.checked })} />
@@ -165,13 +148,6 @@ export function Profile() {
             <Icon n="sound" s={22} /><span className="grow">Звуки свайпа и мэтча</span>
             <input type="checkbox" role="switch" className="switch" checked={b.sound()} onChange={(e) => b.setSound(e.target.checked)} />
           </label>
-          <div className="setting col-set">
-            <div className="row gap-14"><Icon n="eye" s={22} /><span className="grow">Тема</span><span className="muted">Светлая появится после пилота</span></div>
-            <div className="seg">
-              <button className="seg-item on">Тёмная</button>
-              <button className="seg-item" disabled>Светлая</button>
-            </div>
-          </div>
           <button className="setting" onClick={() => { b.reset(); nav.toast('Лента начата заново'); nav.setTab('feed') }}>
             <Icon n="reset" s={22} /><span className="grow left">Начать ленту заново</span><Icon n="chev" s={20} />
           </button>

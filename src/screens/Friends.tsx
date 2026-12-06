@@ -7,6 +7,7 @@ import { useBackend } from '../lib/useBackend'
 import { useNav } from '../lib/nav'
 import { sound } from '../lib/feedback'
 import { plural } from './Feed'
+import { PUBLIC_URL } from '../lib/platform'
 
 const ROT = [-4, 3, -2]
 
@@ -83,23 +84,30 @@ function InviteSheet({ onClose }: { onClose: () => void }) {
   const [phone, setPhone] = useState('')
   const [sent, setSent] = useState<string[]>([])
   const code = useMemo(() => Math.random().toString(36).slice(2, 8), [])
-  const url = `${location.origin}${location.pathname}?invite=${code}`
+  const url = `${PUBLIC_URL}?invite=${code}`
   const svg = useMemo(() => {
     const q = qrcode(0, 'M')
     q.addData(url)
     q.make()
     return q.createSvgTag({ cellSize: 6, margin: 0, scalable: true })
   }, [url])
-  const text = `${b.me().name === 'Вы' ? 'Друг' : b.me().name} зовёт в Alfa Match: свайпаем места, и где совпадём, туда и пойдём`
+  const text = `${b.me().name === 'Вы' ? 'Друг' : b.me().name} зовёт в Альфа Мэтч: свайпаем места, и где совпадём, туда и пойдём`
 
+  // Копирование: Clipboard API, а если WebView его не даёт — старый способ через скрытое поле
   const copy = async () => {
-    try { await navigator.clipboard.writeText(url); nav.toast('Ссылка скопирована') } catch { nav.toast(url) }
+    let ok = false
+    try { await navigator.clipboard.writeText(url); ok = true } catch {
+      const t = document.createElement('textarea'); t.value = url; t.style.position = 'fixed'; t.style.opacity = '0'
+      document.body.appendChild(t); t.select(); try { ok = document.execCommand('copy') } catch { ok = false } t.remove()
+    }
+    nav.toast(ok ? 'Ссылка скопирована' : url)
   }
   const share = async () => {
-    try {
-      if (navigator.share) await navigator.share({ title: 'Alfa Match', text, url })
-      else await copy()
-    } catch { /* окно «Поделиться» закрыли */ }
+    if (!navigator.share) { await copy(); return }
+    try { await navigator.share({ title: 'Альфа Мэтч', text, url }) } catch (e) {
+      // закрыли окно — ничего не делаем; другая ошибка — хотя бы копируем ссылку
+      if ((e as Error)?.name !== 'AbortError') await copy()
+    }
   }
   const digits = phone.replace(/\D/g, '')
   const send = () => {
@@ -121,7 +129,7 @@ function InviteSheet({ onClose }: { onClose: () => void }) {
           <div className="qr" dangerouslySetInnerHTML={{ __html: svg }} />
           <div className="col gap-12 grow">
             <b className="t-20">Пусть друг наведёт камеру</b>
-            <span className="muted">Откроется Alfa Match, и вы сразу окажетесь друзьями. Лайки друг друга увидите только при совпадении.</span>
+            <span className="muted">Откроется Альфа Мэтч, и вы сразу окажетесь друзьями. Лайки друг друга увидите только при совпадении.</span>
             <div className="grid-2">
               <button className="btn light s" onClick={copy}><Icon n="link" s={18} /> Скопировать</button>
               <button className="btn ghost s" onClick={share}><Icon n="share" s={18} /> Поделиться</button>

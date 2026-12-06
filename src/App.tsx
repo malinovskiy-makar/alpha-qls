@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence, motion, useDragControls } from 'motion/react'
 import { TabBar } from './components/TabBar'
 import { useMatches } from './lib/useBackend'
 import { NavContext, type LikesFilter, type Nav, type Route, type Tab } from './lib/nav'
@@ -16,9 +16,6 @@ import { GroupStart, GroupResult } from './screens/Group'
 import { AlfaPass } from './screens/AlfaPass'
 import { Season } from './screens/Season'
 import { StampScreen } from './screens/StampScreen'
-import { backend } from './lib/backend'
-import { setOrigin } from './data/places'
-import { loadMedia } from './data/media'
 
 export default function App() {
   const matches = useMatches()
@@ -39,10 +36,6 @@ export default function App() {
   const nav = useMemo<Nav>(() => ({ tab, setTab, push, back, toast, showOnMap, mapFocus, openLikes, likesFilter, openStamp }),
     [tab, setTab, push, back, toast, showOnMap, mapFocus, openLikes, likesFilter, openStamp])
 
-  // Видео мест: если список есть, перерисовываем экраны
-  const [, setMediaReady] = useState(false)
-  useEffect(() => { void loadMedia().then((ok) => ok && setMediaReady(true)) }, [])
-
   // Ссылки снаружи: NFC-метка ведёт на ?stamp=<место>, приглашение друга — на ?invite=<код>
   useEffect(() => {
     const q = new URLSearchParams(location.search)
@@ -53,9 +46,6 @@ export default function App() {
       q.delete('stamp'); q.delete('how'); q.delete('invite')
       history.replaceState(null, '', location.pathname + (q.toString() ? `?${q}` : '') + location.hash)
     }
-    if (backend.prefs().origin === 'me' && navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition((p) => setOrigin([p.coords.longitude, p.coords.latitude]), () => backend.setPrefs({ origin: 'hilton' }), { timeout: 8000, maximumAge: 300000 })
-    }
   }, [])
 
   useEffect(() => {
@@ -65,6 +55,7 @@ export default function App() {
   }, [toastText])
 
   const top = stack[stack.length - 1]
+  const edge = useDragControls()
 
   return (
     <NavContext.Provider value={nav}>
@@ -80,7 +71,12 @@ export default function App() {
             {top && (
               <motion.div key={stack.length + top.kind + ('id' in top ? top.id : '')} className="page"
                 initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }}
-                transition={{ type: 'spring', bounce: 0, visualDuration: 0.32 }}>
+                transition={{ type: 'spring', bounce: 0, visualDuration: 0.32 }}
+                drag="x" dragControls={edge} dragListener={false} dragConstraints={{ left: 0, right: 0 }}
+                dragElastic={{ left: 0, right: 1 }} dragSnapToOrigin
+                onDragEnd={(_, i) => { if (i.offset.x > 110 || i.velocity.x > 450) back() }}>
+                {/* Свайп от левого края, как в iOS: тянем страницу вправо и уходим назад */}
+                <div className="edge-swipe" onPointerDown={(e) => edge.start(e)} />
                 {top.kind === 'place' && <PlaceDetail id={top.id} />}
                 {top.kind === 'plan' && <Plan id={top.id} />}
                 {top.kind === 'friend' && <FriendProfile id={top.id} />}

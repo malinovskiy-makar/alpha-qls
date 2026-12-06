@@ -7,7 +7,7 @@ import { Sticker } from '../components/Sticker'
 import { useBackend } from '../lib/useBackend'
 import { useNav } from '../lib/nav'
 import { clearConfetti, celebrate, sound } from '../lib/feedback'
-import { CATEGORY_LABEL, type Category, type Place, fromWhere } from '../data/places'
+import { CATEGORY_LABEL, type Category, type Place } from '../data/places'
 import type { GroupPick, GroupTest } from '../lib/backend'
 import { plural } from './Feed'
 
@@ -15,11 +15,10 @@ import { plural } from './Feed'
 // каждый проходит короткий тест и свайпает одни и те же 20 карточек, побеждает больше всего «да».
 // Ничья решается вкусом компании. Итог виден, когда ответят все или выйдет срок.
 
-type Way = 'qr' | 'phone' | 'link'
+type Way = 'qr' | 'link'
 type Step = 'start' | 'test' | 'swipe' | 'wait' | 'result'
 const WAYS: [Way, IconName, string, string][] = [
   ['qr', 'qr', 'У каждого свой телефон', 'Покажу QR-код, свайпаем одновременно'],
-  ['phone', 'phone', 'Один телефон на всех', 'Передаём по кругу, можно без аккаунтов'],
   ['link', 'link', 'По ссылке, каждый сам', 'Сейчас или позже, в Telegram, MAX или СМС'],
 ]
 const WHEN = ['Сегодня вечером', 'В пятницу вечером', 'На выходных']
@@ -35,19 +34,21 @@ export function GroupStart({ id }: { id: string }) {
   const [when, setWhen] = useState(1)
   const [test, setTest] = useState<GroupTest>({ budget: 3000, near: 0, no: [] })
   const [yes, setYes] = useState<string[]>([])
-  const deck = useMemo(() => (step === 'start' || step === 'test' ? [] : b.groupDeck(id, test)), [b, id, test, step === 'start' || step === 'test'])
+  const [leaders, setLeaders] = useState<string[] | null>(null) // «переиграть между лидерами»: колода только из них
+  const full = useMemo(() => (step === 'start' || step === 'test' ? [] : b.groupDeck(id, test)), [b, id, test, step === 'start' || step === 'test'])
+  const deck = leaders ? full.filter((p) => leaders.includes(p.id)) : full
   if (!c) return null
   const members = c.members.map((m) => b.friend(m)!)
   const title = WHEN[when]
 
   return (
     <div className="screen scroll pad has-cta group">
-      <header className="row gap-16 center-y">
-        <button className="icon-btn" aria-label="Назад" onClick={() => (step === 'start' || step === 'result' ? nav.back() : setStep(step === 'test' ? 'start' : step === 'swipe' ? 'test' : 'swipe'))}><Icon n="back" s={24} w={2.4} /></button>
+      {step !== 'result' && <header className="row gap-16 center-y">
+        <button className="icon-btn" aria-label="Назад" onClick={() => (step === 'start' ? nav.back() : setStep(step === 'test' ? 'start' : step === 'swipe' ? 'test' : 'swipe'))}><Icon n="back" s={24} w={2.4} /></button>
         <div className="steps" aria-label="Шаги">
           {(['start', 'test', 'swipe', 'wait', 'result'] as Step[]).map((s, i, all) => <i key={s} className={all.indexOf(step) >= i ? 'on' : ''} />)}
         </div>
-      </header>
+      </header>}
 
       {step === 'start' && (
         <>
@@ -74,7 +75,7 @@ export function GroupStart({ id }: { id: string }) {
             ))}
           </div>
           <div className="cta-bottom">
-            <button className="btn red" onClick={() => { sound.tap(); setStep('test'); nav.toast(way === 'link' ? 'Ссылка ушла в чат компании' : way === 'qr' ? 'QR-код показан, друзья подключаются' : 'Передавайте телефон по кругу') }}>
+            <button className="btn red" onClick={() => { sound.tap(); setStep('test'); nav.toast(way === 'link' ? 'Ссылка ушла в чат компании' : 'QR-код показан, друзья подключаются') }}>
               <Icon n="friends" s={22} /> Создать «{title}» и позвать
             </button>
           </div>
@@ -87,16 +88,18 @@ export function GroupStart({ id }: { id: string }) {
           <Choice title="Бюджет на человека" opts={BUDGET} val={test.budget} set={(budget) => setTest({ ...test, budget })} />
           <Choice title="Насколько далеко готовы ехать" opts={NEAR} val={test.near} set={(near) => setTest({ ...test, near })} />
           <div className="col gap-12">
-            <span className="caps muted">Точно нет</span>
+            <span className="caps muted">Куда компания точно не пойдёт</span>
+            <span className="muted">Отметьте, и таких мест не будет среди 20 карточек. Можно ничего не отмечать.</span>
             <div className="chips-wrap">
-              {(Object.keys(CATEGORY_LABEL) as Category[]).map((k) => {
+              {(Object.keys(CATEGORY_LABEL) as Category[]).filter((k) => k !== 'other').map((k) => {
                 const on = test.no.includes(k)
-                return <button key={k} className={`chip-toggle ${on ? 'on-red' : ''}`} aria-pressed={on} onClick={() => setTest({ ...test, no: on ? test.no.filter((x) => x !== k) : [...test.no, k] })}>{CATEGORY_LABEL[k]}</button>
+                return <button key={k} className={`chip-toggle no-chip ${on ? 'on-red' : ''}`} aria-pressed={on} onClick={() => setTest({ ...test, no: on ? test.no.filter((x) => x !== k) : [...test.no, k] })}>{on && <Icon n="x" s={16} w={3} />}{CATEGORY_LABEL[k]}</button>
               })}
             </div>
+            {test.no.length > 0 && <span className="muted s">Не покажем: {test.no.map((k) => CATEGORY_LABEL[k].toLowerCase()).join(', ')}</span>}
           </div>
           <div className="cta-bottom">
-            <button className="btn red" onClick={() => { sound.tap(); setYes([]); setStep('swipe') }}>К карточкам</button>
+            <button className="btn red" onClick={() => { sound.tap(); setYes([]); setLeaders(null); setStep('swipe') }}>К карточкам</button>
           </div>
         </>
       )}
@@ -107,7 +110,8 @@ export function GroupStart({ id }: { id: string }) {
 
       {step === 'wait' && <Waiting members={members} onDone={() => setStep('result')} />}
 
-      {step === 'result' && <Result picks={b.groupResult(id, deck.map((p) => p.id), yes)} title={title} members={c.members} />}
+      {step === 'result' && <Result picks={b.groupResult(id, deck.map((p) => p.id), yes)} title={title} members={c.members} company={c.name}
+        onClose={nav.back} onReplay={(ids) => { setLeaders(ids); setYes([]); setStep('swipe') }} />}
     </div>
   )
 }
@@ -149,7 +153,7 @@ function GroupDeck({ deck, onDone }: { deck: Place[]; onDone: (yes: string[]) =>
     <div className="gdeck">
       <div className="row between center-y">
         <h1 className="h1">{i + 1} из {deck.length}</h1>
-        <span className="muted">Ответы друзей скрыты до итога</span>
+        <span className="muted">Друзья свайпают те же карточки у себя. Их ответы скрыты до итога</span>
       </div>
       <div className="gstage">
         {deck[i + 1] && <div className="gcard under"><Photo p={deck[i + 1]} className="cover" eager /></div>}
@@ -162,7 +166,7 @@ function GroupDeck({ deck, onDone }: { deck: Place[]; onDone: (yes: string[]) =>
           <div className="gcard-body">
             <Sticker bg="var(--sky)" fg="#0B1F35" rot={-2} size="s">{p.type}</Sticker>
             <b className="gcard-name">{p.name}</b>
-            <span>{p.price || 'Чек уточняйте'}, {p.dist} {fromWhere()}</span>
+            <span>{[p.metro && `м. ${p.metro}`, p.dist].filter(Boolean).join(', ')}</span>
           </div>
         </motion.div>
       </div>
@@ -201,53 +205,55 @@ function Waiting({ members, onDone }: { members: { id: string; name: string; col
   )
 }
 
-function Result({ picks, title, members }: { picks: GroupPick[]; title: string; members: string[] }) {
+/** Итог как на слайде 11: лидер «ближе вкусам всей компании», топ-3 с процентом и голосами, почему он */
+function Result({ picks, title, members, company, onClose, onReplay }: { picks: GroupPick[]; title: string; members: string[]; company: string; onClose: () => void; onReplay: (ids: string[]) => void }) {
   const nav = useNav()
   const b = useBackend()
   useEffect(() => { sound.match(); celebrate(0.5, 0.3) }, [])
   if (!picks.length) return <p className="muted l">Под эти условия не нашлось мест. Попробуйте смягчить тест.</p>
-  const [best, ...rest] = picks
-  const tie = rest.filter((r) => r.yes === best.yes)
-  const users = best.who.map((w) => (w === 'me' ? { id: 'me', name: 'Я', color: '#F2F3F5' } : b.friend(w)!)).filter(Boolean)
+  const top = picks.slice(0, 3)
+  const best = top[0]
+  const total = best.total
+  // «Понравится всем»: доля «да» плюс близость к вкусам компании
+  const pct = (g: GroupPick) => Math.min(97, Math.round(45 + 40 * (g.yes / g.total) + (g.score % 10) * 2.5))
+  const food = ['food', 'bar', 'coffee', 'karaoke'].includes(best.place.category ?? '')
+  const time = title === 'Сегодня вечером' ? 'сегодня, 19:00' : title === 'В пятницу вечером' ? 'Пт, 19:00' : 'Сб, 15:00'
   return (
-    <>
-      <h1 className="big-sticker left">Решено!</h1>
-      <button className="result-hero sticker-frame" onClick={() => nav.push({ kind: 'place', id: best.place.id })}>
-        <Photo p={best.place} className="cover" />
-        <div className="shade-bot" />
-        <div className="result-text">
-          <b className="display-m">{best.place.name}</b>
-          <span className="t-20">{title}, {best.place.type.toLowerCase()}</span>
-        </div>
-      </button>
-      <div className="row gap-14 center-y">
-        <AvatarStack users={users} size={44} ring="var(--bg)" />
-        <b className="t-20">{best.yes} из {best.total} сказали «да»</b>
+    <div className="gres">
+      <div className="gres-head">
+        <button className="icon-btn" aria-label="Закрыть" onClick={onClose}><Icon n="x" s={22} w={2.4} /></button>
+        <div className="col center grow"><b className="t-18">{company}</b><span className="muted s">Все {total} проголосовали</span></div>
+        <span style={{ width: '3.25rem' }} />
       </div>
-      <p className="muted l">
-        {tie.length
-          ? `С «${tie[0].place.name}» голосов поровну, но «${best.place.name}» ${best.why || 'ближе к вкусам всей компании'}.`
-          : 'Больше всего «да» в компании.'}
-      </p>
-      {rest.length > 0 && (
-        <div className="col gap-10">
-          <span className="caps muted">Запасные варианты</span>
-          <div className="col gap-8">
-            {rest.map((r) => (
-              <button key={r.place.id} className="backup" onClick={() => nav.push({ kind: 'place', id: r.place.id })}>
-                <Photo p={r.place} className="thumb" />
-                <b className="grow left">{r.place.name}</b>
-                <span className="muted">{r.yes} из {r.total}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-      <div className="cta-bottom grid-2">
-        <button className="btn red" onClick={() => { clearConfetti(); b.planWith(best.place.id, members); nav.push({ kind: 'plan', id: best.place.id }) }}><Icon n="cal" s={22} /> Выбрать время</button>
-        <button className="btn light" onClick={() => nav.setTab('feed')}>Готово</button>
+      <h1 className="gres-title">{best.place.name} ближе вкусам всей компании</h1>
+      <div className="col gap-12">
+        {top.map((g, i) => (
+          <button key={g.place.id} className={`gres-item ${i === 0 ? 'top' : ''}`} onClick={() => nav.push({ kind: 'place', id: g.place.id })}>
+            {i === 0 && <span className="gres-badge">Выбор Альфы</span>}
+            <Photo p={g.place} className="gres-thumb" />
+            <span className="col grow left gap-6 min0">
+              <b className="t-20 ellipsis">{g.place.name}</b>
+              <span className="muted ellipsis">{g.place.type}, {time}</span>
+              <span className="gres-votes">
+                <span className="gres-dots">{Array.from({ length: g.total }, (_, k) => <i key={k} className={k < g.yes ? 'on' : ''} />)}</span>
+                {g.yes} из {g.total} за
+              </span>
+            </span>
+            <span className="col gres-pct"><b>{pct(g)}%</b><span>понравится всем</span><i style={{ ['--w' as string]: `${pct(g)}%` }} /></span>
+          </button>
+        ))}
       </div>
-    </>
+      <div className="gres-why">
+        <span className="caps muted">Почему {best.place.name}</span>
+        <span className="row gap-10 center-y"><Icon n="heart" s={18} /> Никому не в «точно нет»</span>
+        <span className="row gap-10 center-y"><Icon n="friends" s={18} /> {best.yes} из {total} сказали «да»{best.why ? `, ${best.why}` : ''}</span>
+        <span className="row gap-10 center-y"><Icon n="clock" s={18} /> {food ? `Стол на ${total}` : `Билеты на ${total}`}, {time}</span>
+      </div>
+      <div className="cta-bottom col gap-10">
+        <button className="btn red" onClick={() => { clearConfetti(); b.planWith(best.place.id, members); nav.push({ kind: 'plan', id: best.place.id }) }}><Icon n="check" s={22} w={2.6} /> Принимаем</button>
+        <button className="btn ghost" onClick={() => onReplay(top.map((g) => g.place.id))}><Icon n="reset" s={20} /> Переиграть между лидерами</button>
+      </div>
+    </div>
   )
 }
 

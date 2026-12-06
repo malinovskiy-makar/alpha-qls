@@ -2,7 +2,7 @@
 // Когда появится общий бэкенд (лайки видны между iPad, компании), пишем второй класс
 // с тем же интерфейсом Backend и меняем одну строку внизу файла. Экраны трогать не нужно.
 
-import { PLACES, kmFromHilton, placeById, type Category, type Place } from '../data/places'
+import { PLACES, kmFromHilton, placeById, shown, type Category, type Place } from '../data/places'
 import { facets } from '../data/facets'
 import { DEMO_COMPANIES, DEMO_FRIENDS, type Company, type Friend } from '../data/people'
 import { districtOf } from '../data/districts'
@@ -77,7 +77,7 @@ export interface Backend {
   subscribe(cb: () => void): () => void
 }
 
-const KEY = 'alfa-match/v2'
+const KEY = 'alfa-match/v3'
 type Saved = {
   name: string
   reactions: Record<string, Reaction>
@@ -89,6 +89,8 @@ type Saved = {
   avatar: string | null
   stampMap: Record<string, Omit<Stamp, 'id'>>
   prefs: Prefs
+  /** Кто из друзей совпал со мной на месте: фиксируется в момент мэтча */
+  mf: Record<string, string[]>
 }
 
 type SavedPlan = { people?: string[]; mine: string[]; agreed: string | null; rsvp: Plan['rsvp']; cond?: string | null; custom?: { d: number; part: 'morning' | 'day' | 'evening' }[] }
@@ -96,7 +98,7 @@ const PART = { morning: ['утро', '10:00–13:00'], day: ['день', '13:00�
 const CONDS = ['если успею с работы', 'если будет столик', 'если недорого', 'если пойдёт кто-то ещё']
 
 const fresh = (): Saved => ({
-  name: 'Вы', reactions: {}, matchedAt: {}, plans: {}, visited: {}, sound: true,
+  name: 'Вы', reactions: {}, matchedAt: {}, plans: {}, visited: {}, sound: false, mf: {},
   seed: Math.floor(Math.random() * 1e9),
   avatar: null,
   // Демо: пара походов за первые дни сезона, чтобы паспорт не был пустым
@@ -116,11 +118,17 @@ function hash01(s: string) {
   return ((h >>> 0) % 100000) / 100000
 }
 
-/** Хочет ли друг место. Вкус друга повышает шанс; в среднем мэтч — примерно на каждое четвёртое «хочу». */
+/** Нравится ли место другу по вкусу (для компаний и процента совпадения; мэтчи считаются отдельно) */
 function friendWants(f: Friend, p: Place) {
   const liked = p.category && f.likes.includes(p.category)
   return hash01(f.id + ':' + p.id) < (liked ? 0.095 : 0.016)
 }
+
+/**
+ * Мэтч бывает редко, как в жизни: примерно 2 на 20 свайпов.
+ * Первый гарантирован на 3-м «хочу», чтобы на показе его увидели за минуту; второй — на 9-м, дальше каждое 8-е.
+ */
+const isMatchWant = (n: number) => n === 3 || n === 9 || (n > 9 && (n - 9) % 8 === 0)
 
 const WEEKDAY = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб']
 const WEEKDAY_FULL = ['Воскресенье', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота']
@@ -154,7 +162,7 @@ class LocalBackend implements Backend {
     let s = fresh()
     try {
       const raw = localStorage.getItem(KEY)
-      if (raw) { const o = JSON.parse(raw); s = { ...s, ...o, prefs: { ...s.prefs, ...(o.prefs ?? {}) } } }
+      if (raw) { const o = JSON.parse(raw); s = { ...s, ...o, mf: o.mf ?? {}, prefs: { ...s.prefs, ...(o.prefs ?? {}) } } }
     } catch { /* пустое хранилище */ }
     this.s = s
   }
@@ -167,7 +175,7 @@ class LocalBackend implements Backend {
 
   me(): User { return { id: 'me', name: this.s.name, color: '#F2F3F5', photo: this.s.avatar, frame: this.s.prefs.frame } }
   setName(name: string) { this.commit({ name: name.trim() || 'Вы' }) }
-  places() { return PLACES }
+  places() { return PLACES.filter(shown) }
   friends() { return DEMO_FRIENDS }
   friend(id: string) { return DEMO_FRIENDS.find((f) => f.id === id) }
   companies() { return DEMO_COMPANIES }
@@ -175,27 +183,14 @@ class LocalBackend implements Backend {
   visits() { return this.s.visited }
   visit(placeId: string, rating: number) { this.commit({ visited: { ...this.s.visited, [placeId]: rating } }) }
 
-  /**
-   * Порядок колоды перемешан под устройство. Места, где будет мэтч, разложены равномерно:
-   * после 2–4 карточек без мэтча идёт одна с мэтчем, поэтому первый мэтч — на 3–5-й карточке,
-   * а дальше примерно каждое четвёртое «хочу» совпадает с кем-то из друзей.
-   */
+  /** Порядок колоды перемешан под устройство; партнёры Альфы чуть ближе к началу, реклама на 3-й, 10-й и 18-й позициях */
   private order(): string[] {
     const key = this.s.seed + ':' + PLACES.length
     if (this.deckCache?.key === key) return this.deckCache.ids
-    const shuffled = [...PLACES]
-      .map((p) => ({ id: p.id, k: hash01(this.s.seed + p.id) - (p.partner ? 0.08 : 0) }))
+    const ids = [...PLACES]
+      .map((p) => ({ id: p.id, k: hash01(this.s.seed + p.id) - (p.partner ? 0.08 : 0) - (p.big ? 0.05 : 0) }))
       .sort((a, b) => a.k - b.k)
       .map((x) => x.id)
-    const hit = shuffled.filter((id) => this.friendsWanting(id).length > 0)
-    const miss = shuffled.filter((id) => this.friendsWanting(id).length === 0)
-    const ids: string[] = []
-    while (hit.length || miss.length) {
-      const gap = 2 + Math.floor(hash01(this.s.seed + ':gap:' + ids.length) * 3)
-      for (let g = 0; g < gap && miss.length; g++) ids.push(miss.shift()!)
-      if (hit.length) ids.push(hit.shift()!)
-    }
-    // Рекламные карточки встают на 3-ю, 10-ю и 18-ю позиции: на демо их видно сразу, но они не идут подряд
     const ads = ids.filter((id) => placeById(id)?.ad)
     const rest = ids.filter((id) => !placeById(id)?.ad)
     ;[2, 9, 17].forEach((pos, i) => { if (ads[i]) rest.splice(Math.min(pos, rest.length), 0, ads[i]) })
@@ -205,7 +200,7 @@ class LocalBackend implements Backend {
   }
 
   deck() {
-    return this.order().filter((id) => !this.s.reactions[id] && !this.s.visited[id]).map((id) => placeById(id)!).filter(Boolean)
+    return this.order().filter((id) => !this.s.reactions[id] && !this.s.visited[id]).map((id) => placeById(id)!).filter((p) => p && shown(p))
   }
 
   react(placeId: string, r: Reaction | null) {
@@ -213,21 +208,29 @@ class LocalBackend implements Backend {
     const matchedAt = { ...this.s.matchedAt }
     if (r) reactions[placeId] = r
     else delete reactions[placeId]
+    const mf = { ...this.s.mf }
     let match: Match | null = null
-    if (r === 'want') {
-      const friends = this.friendsWanting(placeId)
-      if (friends.length) {
-        matchedAt[placeId] = Date.now()
-        match = { place: placeById(placeId)!, friends, at: matchedAt[placeId] }
+    const p = placeById(placeId)
+    if (r === 'want' && p && !mf[placeId] && this.s.reactions[placeId] !== 'want') {
+      const n = Object.values(reactions).filter((x) => x === 'want').length
+      if (isMatchWant(n)) {
+        // С кем совпало: один-два друга, кому место ближе по вкусу
+        const byTaste = [...DEMO_FRIENDS].sort((a, z) =>
+          Number(!!(p.category && z.likes.includes(p.category))) - Number(!!(p.category && a.likes.includes(p.category))) + (hash01(a.id + placeId) - hash01(z.id + placeId)) * 0.9)
+        const k = hash01(this.s.seed + ':k:' + placeId) < 0.45 ? 2 : 1
+        mf[placeId] = byTaste.slice(0, k).map((f) => f.id)
       }
-    } else delete matchedAt[placeId]
-    this.commit({ reactions, matchedAt })
+    }
+    if (r === 'want' && mf[placeId]) {
+      matchedAt[placeId] ??= Date.now()
+      if (this.s.reactions[placeId] !== 'want') match = { place: p!, friends: mf[placeId].map((id) => this.friend(id)!).filter(Boolean), at: matchedAt[placeId] }
+    } else if (r !== 'want') delete matchedAt[placeId]
+    this.commit({ reactions, matchedAt, mf })
     return match
   }
 
   friendsWanting(placeId: string) {
-    const p = placeById(placeId)
-    return p ? DEMO_FRIENDS.filter((f) => friendWants(f, p)) : []
+    return (this.s.mf[placeId] ?? []).map((id) => this.friend(id)!).filter(Boolean)
   }
 
   compat(placeId: string) {
@@ -256,7 +259,7 @@ class LocalBackend implements Backend {
     const f = this.friend(friendId)
     if (!f) return { places: [], pct: 0, cards: 0 }
     const mine = Object.entries(this.s.reactions)
-    const places = mine.filter(([id, r]) => r === 'want' && friendWants(f, placeById(id)!)).map(([id]) => placeById(id)!)
+    const places = mine.filter(([id, r]) => r === 'want' && (this.s.mf[id] ?? []).includes(f.id)).map(([id]) => placeById(id)!).filter(Boolean)
     const cards = mine.length
     // Совпадение вкусов: доля моих «хочу» в любимых категориях друга, сглаженная к 50%
     const wants = mine.filter(([, r]) => r === 'want').map(([id]) => placeById(id)!)
@@ -326,7 +329,7 @@ class LocalBackend implements Backend {
     if (!c) return []
     const members = c.members.map((id) => this.friend(id)!).filter(Boolean)
     const total = members.length + 1
-    return PLACES.map((p) => {
+    return PLACES.filter(shown).map((p) => {
       const yes = members.filter((f) => friendWants(f, p)).length + (this.s.reactions[p.id] === 'want' ? 1 : 0)
       const taste = members.filter((f) => p.category && f.likes.includes(p.category)).length
       const no = this.s.reactions[p.id] === 'nope' ? 1 : 0
@@ -339,7 +342,7 @@ class LocalBackend implements Backend {
   groupDeck(companyId: string, t: GroupTest) {
     const c = DEMO_COMPANIES.find((x) => x.id === companyId)
     const members = (c?.members ?? []).map((id) => this.friend(id)!).filter(Boolean)
-    const ok = PLACES.filter((p) => (!t.budget || facets(p).budget <= t.budget) && (!t.near || kmFromHilton(p.ll) <= t.near) && !(p.category && t.no.includes(p.category)))
+    const ok = PLACES.filter((p) => shown(p) && (!t.budget || facets(p).budget <= t.budget) && (!t.near || kmFromHilton(p.ll) <= t.near) && !(p.category && t.no.includes(p.category)))
     // Сначала места, которые нравятся хотя бы двоим, чтобы итог был интересным, потом остальные; порядок стабильный для компании
     const pop = (p: Place) => members.filter((f) => friendWants(f, p) || (p.category && f.likes.includes(p.category))).length
     return [...ok].sort((a, z) => pop(z) - pop(a) + (hash01(companyId + a.id) - hash01(companyId + z.id)) * 2).slice(0, 20)

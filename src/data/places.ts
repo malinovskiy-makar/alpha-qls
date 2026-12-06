@@ -2,8 +2,9 @@
 // Перенесено из screens_10_12/kit/data.js. Фото лежат в public/photos/<slug>/NN.jpg (в git не попадают).
 
 import EXTRA from './places.extra.json'
+import { hasPhoto, photosIn } from './media'
 
-export type Category = 'food' | 'bar' | 'coffee' | 'active' | 'culture' | 'show' | 'banya' | 'walk' | 'workshop' | 'karaoke'
+export type Category = 'food' | 'bar' | 'coffee' | 'active' | 'culture' | 'show' | 'music' | 'market' | 'banya' | 'walk' | 'workshop' | 'karaoke' | 'other'
 
 export type Place = {
   id: string
@@ -55,6 +56,13 @@ const BASE: Place[] = [
 // Дополнительные места: src/data/places.extra.json (фото — в public/photos, в git не попадают).
 const extra = (EXTRA as Place[]).filter((e) => !BASE.some((b) => b.id === e.id))
 export const PLACES: Place[] = [...BASE, ...extra]
+// Концерты и ярмарки — отдельные категории; места без категории попадают в «Другое»
+PLACES.forEach((p) => {
+  const t = p.type.toLowerCase()
+  if (/концерт/.test(t)) p.category = 'music'
+  else if (/ярмарк|маркет/.test(t) && p.category !== 'culture') p.category = 'market'
+  else if (!p.category) p.category = 'other'
+})
 
 /** Расстояние по прямой от отеля Hilton Moscow Leningradskaya: на демо все стоят там, геолокация не нужна */
 export function kmFromHilton(ll: [number, number]) {
@@ -66,7 +74,8 @@ export function kmFromHilton(ll: [number, number]) {
 export const fmtKm = (km: number) => (km < 1 ? `${Math.max(100, Math.round(km * 10) * 100)} м` : `${km.toFixed(1).replace('.', ',')} км`)
 // Точка отсчёта расстояний: по умолчанию отель, в настройках можно переключить на «где я сейчас»
 let ORIGIN: [number, number] = HILTON
-let FROM = 'от отеля'
+// Расстояние всегда считаем от отеля, где проходит показ, но в интерфейсе об этом не пишем
+let FROM = ''
 export function kmFromOrigin(ll: [number, number]) {
   const R = 6371, rad = Math.PI / 180
   const dLat = (ll[1] - ORIGIN[1]) * rad, dLon = (ll[0] - ORIGIN[0]) * rad
@@ -77,7 +86,7 @@ export function kmFromOrigin(ll: [number, number]) {
 export const fromWhere = () => FROM
 export function setOrigin(ll: [number, number] | null) {
   ORIGIN = ll ?? HILTON
-  FROM = ll ? 'от вас' : 'от отеля'
+  FROM = ll ? 'от вас' : ''
   PLACES.forEach((p) => { p.dist = fmtKm(kmFromOrigin(p.ll)) })
 }
 setOrigin(null)
@@ -104,11 +113,23 @@ BASE.find((p) => p.id === 'katok')!.about = 'Открытый каток в ст
 
 export const CATEGORY_LABEL: Record<Category, string> = {
   food: 'Еда', bar: 'Бары', coffee: 'Кофейни', active: 'Активное', culture: 'Выставки и музеи',
-  show: 'Театр и стендап', banya: 'Бани', walk: 'Прогулки', workshop: 'Мастер-классы', karaoke: 'Караоке',
+  show: 'Театр и стендап', music: 'Концерты', market: 'Ярмарки и маркеты', banya: 'Бани', walk: 'Прогулки',
+  workshop: 'Мастер-классы', karaoke: 'Караоке', other: 'Другое',
 }
 
 export const photoUrl = (p: Place, i = p.hero) => `photos/${p.slug}/${String(i).padStart(2, '0')}.jpg`
 export const photoCount = (p: Place) => p.photos ?? 1
+/** Место можно показывать: у него есть фото (карточки без фото не показываем нигде) */
+export const shown = (p: Place) => hasPhoto(p)
+/** После загрузки списка медиа: число фото и главный кадр берём из реальной папки */
+export function applyMedia() {
+  PLACES.forEach((p) => {
+    const n = photosIn(p)
+    if (n == null || n === 0) return
+    p.photos = n
+    if (p.hero > n) p.hero = 1
+  })
+}
 const byId = new Map<string, Place>()
 export const placeById = (id: string) => {
   if (!byId.size) PLACES.forEach((p) => byId.set(p.id, p))
@@ -126,3 +147,23 @@ BASE.find((p) => p.id === 'fillary')!.about ??= 'Караоке с отдель�
 BASE.find((p) => p.id === 'standup')!.about ??= 'Стендап-клуб: открытые микрофоны и сольные концерты комиков.'
 BASE.find((p) => p.id === 'tu15')!.about ??= 'Боулинг и бильярд на набережной Яузы, дорожки на компанию до шести человек.'
 BASE.find((p) => p.id === 'pixel')!.about ??= 'Квест-комнаты на 2–6 человек: час на то, чтобы выбраться вместе.'
+
+// ---------- цена ----------
+// У кафе и баров «от 1 000 ₽» читается как обещание чека, поэтому показываем уровень цен ₽–₽₽₽₽, как в картах.
+// У спектаклей, выставок и активностей «от» — это самый дешёвый билет, его и пишем.
+export type PriceInfo = { kind: 'none' } | { kind: 'free' } | { kind: 'ticket'; text: string } | { kind: 'level'; level: 1 | 2 | 3 | 4 }
+const LEVEL_CATS: Category[] = ['food', 'bar', 'coffee', 'karaoke', 'banya']
+const LEVEL_DEFAULT: Partial<Record<Category, number>> = { food: 2000, bar: 2000, coffee: 600, karaoke: 2000, banya: 2500 }
+export function priceInfo(p: Place): PriceInfo {
+  const raw = (p.price || '').trim()
+  if (/свободн|бесплат/i.test(raw)) return { kind: 'free' }
+  const nums = [...raw.replace(/\s/g, '').matchAll(/\d+/g)].map((m) => Number(m[0])).filter((x) => x >= 100)
+  if (p.category && LEVEL_CATS.includes(p.category)) {
+    const avg = nums.length > 1 ? (nums[0] + nums[1]) / 2 : nums[0] ?? LEVEL_DEFAULT[p.category] ?? 1500
+    return { kind: 'level', level: avg < 800 ? 1 : avg < 1800 ? 2 : avg < 3500 ? 3 : 4 }
+  }
+  if (!nums.length) return { kind: 'none' }
+  const n = nums[0].toLocaleString('ru-RU').replace(/ /g, ' ')
+  const what = p.category === 'show' || p.event ? 'Билеты' : p.category === 'culture' ? 'Билет' : 'Вход'
+  return { kind: 'ticket', text: `${what} от ${n} ₽` }
+}

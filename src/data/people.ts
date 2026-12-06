@@ -32,7 +32,7 @@ export type Company = {
 }
 
 export const DEMO_COMPANIES: Company[] = [
-  { id: 'jury', name: 'Жюри финала', members: ['anya', 'yan', 'ksyusha', 'vera', 'gosha', 'sasha'], meta: 'новая компания', color: '#A0FAC6' },
   { id: 'qls', name: 'Финал QLS', members: ['gosha', 'sasha', 'yan'], meta: 'вместе 4 раза', color: '#DFBFFF' },
-  { id: 'fri', name: 'Пятничные', members: ['yan', 'vera', 'gosha', 'anya'], meta: 'вместе 7 раз', color: '#FFCF99' },
+  { id: 'fri', name: 'После работы', members: ['yan', 'vera', 'gosha', 'anya'], meta: 'вместе 7 раз', color: '#FFCF99' },
+  { id: 'uni', name: 'Однокурсники', members: ['ksyusha', 'sasha', 'anya', 'vera', 'yan'], meta: 'вместе 2 раза', color: '#9EDFFF' },
 ]

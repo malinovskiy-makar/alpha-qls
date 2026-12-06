@@ -140,9 +140,12 @@ export function PlaceDetail({ id }: { id: string }) {
           {stamped ? (
             <span className="stamp-have"><Icon n="stamp" s={22} /> Штамп уже в паспорте, {stampDate(stamped.at)}</span>
           ) : (
-            <button className="btn red" onClick={() => nav.openStamp(id, p.partner ? 'nfc' : 'card')}>
-              <Icon n={p.partner ? 'nfc' : 'wallet'} s={22} /> {p.partner ? 'Приложить телефон к метке' : 'Оплатить картой и получить штамп'}
-            </button>
+            <div className="col gap-8">
+              <button className="btn red" onClick={() => nav.openStamp(id, p.partner ? 'nfc' : 'card')}>
+                <Icon n="stamp" s={22} /> Получить штамп
+              </button>
+              <span className="muted center s">В жизни штамп ставится сам: NFC-метка на входе или оплата картой Альфы</span>
+            </div>
           )}
         </section>
 

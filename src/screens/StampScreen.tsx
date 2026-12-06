@@ -92,7 +92,7 @@ export function StampScreen({ id, how, onClose, onPassport }: { id: string; how:
     <motion.div className="stamp-screen" initial={false} exit={{ opacity: 0 }} style={{ ['--dc' as string]: d.color }}>
       <div className="ss-rays" aria-hidden="true" />
       <motion.div className="ss-glow" style={{ opacity: glow }} aria-hidden="true" />
-      <span className="ss-kicker">{how === 'nfc' ? 'Метка на входе' : 'Оплата картой Альфы'}</span>
+      <span className="ss-kicker">Штамп за поход</span>
 
       <div className="coin-stage" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
         <motion.div className="coin" style={{ rotateY: ry, rotateX: rx, y }}>

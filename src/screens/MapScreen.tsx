@@ -108,7 +108,7 @@ export function MapScreen({ active }: { active: boolean }) {
       m = new maplibregl.Map({
         container: box.current, style: mapStyle(new URL('./', location.href).href),
         center: HILTON, zoom: 12.4, pitch: 0, bearing: 0, maxPitch: 70, minZoom: 9.5, maxZoom: 18,
-        attributionControl: { compact: true }, fadeDuration: 120, pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+        attributionControl: false, fadeDuration: 120, pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
         maxBounds: [[37.25, 55.55], [38.05, 55.95]],
       })
     } catch (err) {
@@ -124,7 +124,6 @@ export function MapScreen({ active }: { active: boolean }) {
     m.on('load', () => {
       if (!icons) { icons = true; addBaseIcons(m) }
       ;(m.getSource('heat') as maplibregl.GeoJSONSource).setData(heatData(b.places()))
-      ;(m.getSource('hotel') as maplibregl.GeoJSONSource).setData({ type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: HILTON } }] })
       ;(m.getSource('places') as maplibregl.GeoJSONSource).setData(dataRef.current)
       ready.current = true
       setLoaded(true)
@@ -223,7 +222,8 @@ export function MapScreen({ active }: { active: boolean }) {
     if (inView >= Math.min(3, visible.length)) return
     const bb = new maplibregl.LngLatBounds(visible[0].ll, visible[0].ll)
     for (const p of visible) bb.extend(p.ll)
-    m.fitBounds(bb, { padding: { top: 230, bottom: 160, left: 60, right: 120 }, maxZoom: 15.5, duration: 800 })
+    // не ближе 13.6: так зоны активности и их подпись остаются видны
+    m.fitBounds(bb, { padding: { top: 230, bottom: 160, left: 60, right: 120 }, maxZoom: 13.6, duration: 800 })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cat, f, loaded])
 
@@ -309,7 +309,7 @@ export function MapScreen({ active }: { active: boolean }) {
         </div>
         <button className={`ctrl ${is3d ? 'on' : ''}`} aria-pressed={is3d} aria-label="Объёмная карта" onClick={toggle3d}><b>3D</b></button>
         <button className="ctrl" aria-label="На север" onClick={north}><span ref={compass} className="compass"><i /></span></button>
-        <button className="ctrl" aria-label="К отелю" onClick={home}><Icon n="locate" s={24} /></button>
+        <button className="ctrl" aria-label="Вернуть карту" onClick={home}><Icon n="locate" s={24} /></button>
       </div>
 
       <AnimatePresence>

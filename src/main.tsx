@@ -5,6 +5,14 @@ import App from './App'
 import '@fontsource/onest/400.css'
 import '@fontsource/onest/600.css'
 import '@fontsource/unbounded/700.css'
+import '@fontsource/unbounded/cyrillic-800.css'
 import './styles.css'
+import { loadMedia } from './data/media'
+import { applyMedia } from './data/places'
 
-createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)
+// Без щипка-масштаба: приложение не должно «стягиваться»
+for (const ev of ['gesturestart', 'gesturechange']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false })
+
+// Сначала читаем список фото: места без фото не должны мелькнуть в ленте
+const start = () => createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)
+void Promise.race([loadMedia(), new Promise((r) => setTimeout(r, 1500))]).then(() => { applyMedia(); start() })

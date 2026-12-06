@@ -6,7 +6,7 @@ export type Who = 'solo' | 'date' | 'group'
 export type Facets = { budget: number; who: Who[]; kids: boolean; ny: boolean; free: boolean; days: number[] | null }
 
 const DEFAULT_BUDGET: Record<Category, number> = {
-  food: 2000, bar: 2000, coffee: 600, active: 800, culture: 700, show: 1500, banya: 2500, walk: 0, workshop: 2800, karaoke: 2000,
+  food: 2000, bar: 2000, coffee: 600, active: 800, culture: 700, show: 1500, music: 2000, market: 0, banya: 2500, walk: 0, workshop: 2800, karaoke: 2000, other: 1000,
 }
 const MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря']
 
@@ -72,11 +72,13 @@ function weekend() {
 }
 
 // ---------- быстрые чипы над лентой ----------
-export type Quick = 'ny' | 'b3000' | 'date' | 'group' | 'today' | 'free' | 'near' | 'events' | 'kids' | 'cashback'
+export type Quick = 'partners' | 'ny' | 'b3000' | 'date' | 'group' | 'today' | 'free' | 'near' | 'events' | 'kids'
+// Подборки над лентой. Можно выбрать несколько: подборки одного смысла (с кем, когда) складываются через «или», разные — через «и»
 export const QUICK: [Quick, string][] = [
-  ['ny', 'Новогоднее'], ['b3000', 'До 3 000 ₽'], ['date', 'На свидание'], ['group', 'Большой компанией'], ['today', 'Сегодня вечером'],
-  ['events', 'События недели'], ['free', 'Бесплатно'], ['near', 'Рядом с отелем'], ['kids', 'С детьми'], ['cashback', 'С кешбэком Альфы'],
+  ['partners', 'Подборка партнёров Альфы'], ['ny', 'Новогоднее'], ['date', 'На свидание'], ['group', 'Большой компанией'], ['kids', 'С детьми'],
+  ['today', 'Сегодня вечером'], ['events', 'События недели'], ['b3000', 'До 3 000 ₽'], ['free', 'Бесплатно'], ['near', 'Рядом'],
 ]
+const QUICK_GROUP: Record<Quick, string> = { partners: 'partners', ny: 'ny', date: 'who', group: 'who', kids: 'who', today: 'when', events: 'when', b3000: 'money', free: 'money', near: 'near' }
 
 // ---------- подробные фильтры ----------
 export type Filters = {
@@ -87,9 +89,9 @@ export type Filters = {
   when: null | 'today' | 'weekend'
   near: 0 | 1 | 3
   cashback: boolean
-  quick: Quick | null
+  quick: Quick[]
 }
-export const NO_FILTERS: Filters = { cats: [], budget: 0, who: null, kids: false, when: null, near: 0, cashback: false, quick: null }
+export const NO_FILTERS: Filters = { cats: [], budget: 0, who: null, kids: false, when: null, near: 0, cashback: false, quick: [] }
 export const filtersCount = (f: Filters) =>
   f.cats.length + (f.budget ? 1 : 0) + (f.who ? 1 : 0) + (f.kids ? 1 : 0) + (f.when ? 1 : 0) + (f.near ? 1 : 0) + (f.cashback ? 1 : 0)
 
@@ -105,7 +107,16 @@ export function passes(p: Place, f: Filters) {
   if (f.when === 'weekend' && !onDays(fc, weekend())) return false
   if (f.near && kmFromOrigin(p.ll) > f.near) return false
   if (f.cashback && !p.partner) return false
-  switch (f.quick) {
+  if (!f.quick.length) return true
+  // внутри группы — «или», между группами — «и»
+  const groups = new Map<string, Quick[]>()
+  f.quick.forEach((q) => groups.set(QUICK_GROUP[q], [...(groups.get(QUICK_GROUP[q]) ?? []), q]))
+  return [...groups.values()].every((qs) => qs.some((q) => quickOk(p, fc, q)))
+}
+
+function quickOk(p: Place, fc: Facets, q: Quick) {
+  switch (q) {
+    case 'partners': return !!p.partner
     case 'ny': return fc.ny
     case 'b3000': return fc.budget <= 3000
     case 'date': return fc.who.includes('date')
@@ -113,9 +124,8 @@ export function passes(p: Place, f: Filters) {
     case 'today': return onDays(fc, [today()])
     case 'events': return !!fc.days && fc.days.some((d) => d >= today() && d <= today() + 7)
     case 'free': return fc.free
-    case 'near': return kmFromOrigin(p.ll) <= 1
+    case 'near': return kmFromOrigin(p.ll) <= 1.5
     case 'kids': return fc.kids
-    case 'cashback': return !!p.partner
     default: return true
   }
 }

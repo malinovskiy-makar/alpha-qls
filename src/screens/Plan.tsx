@@ -6,6 +6,7 @@ import { Avatar } from '../components/Avatar'
 import { Sticker } from '../components/Sticker'
 import { useBackend } from '../lib/useBackend'
 import { useNav } from '../lib/nav'
+import { isNative } from '../lib/platform'
 import { celebrate, sound } from '../lib/feedback'
 import { fromWhere, placeById, routeUrl } from '../data/places'
 import type { Rsvp } from '../lib/backend'
@@ -22,6 +23,7 @@ export function Plan({ id }: { id: string }) {
   const nav = useNav()
   const p = placeById(id)
   const [done, setDone] = useState(false)
+  const [inCal, setInCal] = useState(false)
   const [sheet, setSheet] = useState<null | 'cond' | 'slot'>(null)
   if (!p) return null
   const plan = b.plan(id)
@@ -142,7 +144,11 @@ export function Plan({ id }: { id: string }) {
               <p className="t-28">{p.name}, {agreed.title.toLowerCase()}, {agreed.time.split('–')[0]}</p>
               <p className="muted l center">После похода приложите телефон к NFC-метке на входе, и в паспорте района появится штамп.</p>
               <div className="grid-2 w-460">
-                <a className="btn red" href={icsHref(p.name, p.addr, agreed.day, agreed.time)} download="alfa-match.ics"><Icon n="cal" s={22} /> В календарь</a>
+                <button className={`btn ${inCal ? 'want-on' : 'red'}`} onClick={() => {
+                  // В приложении на iPad файл .ics открыть нельзя: показываем, что событие записано. В браузере ещё и скачиваем его
+                  if (!inCal && !isNative()) { const a = document.createElement('a'); a.href = icsHref(p.name, p.addr, agreed.day, agreed.time); a.download = 'alfa-match.ics'; a.click() }
+                  setInCal(true); nav.toast(`В календаре: ${agreed.title.toLowerCase()}, ${agreed.time.split('–')[0]}, напомним за 2 часа`)
+                }}><Icon n={inCal ? 'check' : 'cal'} s={22} w={inCal ? 2.6 : 2} /> {inCal ? 'В календаре' : 'В календарь'}</button>
                 <a className="btn light" href={routeUrl(p)} target="_blank" rel="noreferrer"><Icon n="route" s={22} /> Маршрут</a>
                 {p.event || p.category === 'show' ? (
                   <button className="btn ghost" onClick={() => nav.toast('Билеты откроются в Альфа-Афише')}><Icon n="ticket" s={22} /> Билеты</button>

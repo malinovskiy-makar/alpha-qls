@@ -7,11 +7,11 @@
     "node": ">=22"
   },
   "scripts": {
-    "dev": "vite --host",
+    "dev": "node scripts/media.mjs && vite --host",
     "build": "tsc -b && vite build",
     "preview": "vite preview --host",
     "typecheck": "tsc -b --noEmit",
-    "ios": "npm run build && npx cap sync ios && npx cap open ios",
+    "ios": "node scripts/media.mjs && npm run build && npx cap sync ios && npx cap open ios",
     "ios:sync": "npm run build && npx cap sync ios",
     "deploy": "node scripts/media.mjs && npm run build && npx -y netlify-cli deploy --prod --no-build --dir=dist",
     "media": "node scripts/media.mjs"

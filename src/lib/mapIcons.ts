@@ -5,7 +5,7 @@ import type { Category } from '../data/places'
 
 export const CAT_COLOR: Record<Category, string> = {
   food: '#FFCF99', bar: '#D6F09A', coffee: '#9EDFFF', active: '#A0FAC6', culture: '#DFBFFF',
-  show: '#FFCAC7', banya: '#FFCAC7', walk: '#A0FAC6', workshop: '#FFCF99', karaoke: '#DFBFFF',
+  show: '#FFCAC7', music: '#FFCAC7', market: '#D6F09A', banya: '#FFCAC7', walk: '#A0FAC6', workshop: '#FFCF99', karaoke: '#DFBFFF', other: '#F2F3F5',
 }
 
 // Глифы категорий в сетке 24×24, контур 2 px — тот же язык, что у иконок интерфейса
@@ -20,6 +20,9 @@ const GLYPH: Record<Category, string> = {
   walk: 'M12 20.5v-4.5M12 3.5 6.5 10.5h3L6 15.5h12l-3.5-5h3Z',
   workshop: 'M14 4.5l5.5 5.5-7.5 7.5L6.5 12ZM6.5 12 4 19.5l7.5-2.5',
   karaoke: 'M9.5 3.5h5v8a2.5 2.5 0 0 1-5 0ZM6 11a6 6 0 0 0 12 0M12 17v3.5M9 20.5h6',
+  music: 'M9 18.5V6l10-2v12.5M9 18.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0ZM19 16.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Z',
+  market: 'M4 9.5 5.5 4h13L20 9.5M4 9.5h16M4 9.5a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0M5.5 12v8h13v-8',
+  other: 'M6 12h.01M12 12h.01M18 12h.01',
 }
 
 const DPR = 2 // рисуем в двойной плотности: на iPad экран Retina

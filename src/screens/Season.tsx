@@ -109,7 +109,7 @@ export function Season() {
           {far ? (
             <button className="col gap-2 left" onClick={() => nav.push({ kind: 'place', id: far.id })}>
               <b className="t-22 ellipsis">{far.name}</b>
-              <span className="muted">{kmFromHilton(far.ll).toFixed(1).replace('.', ',')} км от отеля</span>
+              <span className="muted">{kmFromHilton(far.ll).toFixed(1).replace('.', ',')} км, самое далёкое</span>
             </button>
           ) : <span className="muted">Пока нет ни одного «хочу»</span>}
         </section>
