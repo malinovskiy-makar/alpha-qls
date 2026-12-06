@@ -109,9 +109,14 @@ export const CATEGORY_LABEL: Record<Category, string> = {
 
 export const photoUrl = (p: Place, i = p.hero) => `photos/${p.slug}/${String(i).padStart(2, '0')}.jpg`
 export const photoCount = (p: Place) => p.photos ?? 1
+/** Штамп финала Cup Moscow 2026: открывается только по NFC-метке или QR с табличек (?stamp=cup_moscow_2026), в ленте и на карте его нет */
+export const FINAL_STAMP: Place = {
+  id: 'cup_moscow_2026', category: 'culture', slug: 'cup_moscow_2026', name: 'Финал Cup Moscow 2026', type: 'Финал Changellenge >> Cup Moscow',
+  addr: 'Каланчевская, 21/40', metro: 'Комсомольская', dist: '0 км', price: 'Бесплатно', hero: 1, tags: ['Альфа-Банк', 'QLS'], ll: HILTON,
+}
 const byId = new Map<string, Place>()
 export const placeById = (id: string) => {
-  if (!byId.size) PLACES.forEach((p) => byId.set(p.id, p))
+  if (!byId.size) [...PLACES, FINAL_STAMP].forEach((p) => byId.set(p.id, p))
   return byId.get(id)
 }
 BASE.find((p) => p.id === 'kochegar')!.about ??= 'Гастробар с грилем и большим столом: удобно прийти компанией и взять всё на всех.'
