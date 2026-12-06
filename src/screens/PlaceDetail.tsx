@@ -4,11 +4,11 @@ import { Photo } from '../components/Photo'
 import { Icon, type IconName } from '../components/Icon'
 import { stampDate } from '../components/StampMark'
 import { AvatarStack } from '../components/Avatar'
-import { Sticker } from '../components/Sticker'
 import { useBackend } from '../lib/useBackend'
 import { useNav } from '../lib/nav'
 import { celebrate, sound } from '../lib/feedback'
-import { CATEGORY_LABEL, photoCount, placeById, routeUrl, yandexPlaceUrl, fromWhere } from '../data/places'
+import { CATEGORY_LABEL, photoCount, placeById, priceInfo, routeUrl, yandexPlaceUrl } from '../data/places'
+import { AlfaLogo, AlfaMark, CatTag, Metro, Price } from '../components/Brand'
 import { facets } from '../data/facets'
 
 const WHO_LABEL = { solo: 'одному', date: 'вдвоём', group: 'компанией' } as const
@@ -57,8 +57,8 @@ export function PlaceDetail({ id }: { id: string }) {
         <button className="icon-btn glass back" aria-label="Назад" onClick={nav.back}><Icon n="back" s={24} w={2.4} /></button>
         <div className="hero-title">
           <div className="row gap-10 wrap">
-            <Sticker bg="var(--sky)" fg="#0B1F35" rot={-3}>{p.type}</Sticker>
-            {p.event && <Sticker bg="var(--peach)" fg="#3A2208" rot={2}>{p.event}</Sticker>}
+            <CatTag>{p.type}</CatTag>
+            {p.event && <span className="mini-tag yellow l"><Icon n="clock" s={15} w={2.4} />{p.event}</span>}
             {p.ad && <span className="ad-label">Реклама</span>}
           </div>
           <h1 className="detail-name">{p.name}</h1>
@@ -103,10 +103,10 @@ export function PlaceDetail({ id }: { id: string }) {
         </div>
 
         <div className="fact-grid">
-          <Fact icon="clock" title={p.event ?? p.hours ?? 'Каждый день'} text={p.event ? 'Когда' : 'Часы работы'} bg="var(--lilac)" rot={-1.2} />
-          <Fact icon="wallet" title={fc.budget === 0 ? 'Бесплатно' : p.price || 'Чек уточняйте'} text="На человека" bg="var(--peach)" rot={1} />
-          <Fact icon="route" title={`${p.dist} ${fromWhere()}`} text={p.metro ? `Метро ${p.metro}` : 'Пешком или на такси'} bg="var(--sky)" rot={-0.8} />
-          <Fact icon="friends" title={who.length ? who.join(', ').replace(/^./, (c) => c.toUpperCase()) : 'Как удобно'} text={fc.kids ? 'Можно с детьми' : 'Лучше всего'} bg="var(--mint)" rot={1.3} />
+          <Fact icon="clock" text={p.event ? 'Когда' : 'Часы работы'} tone="red"><b>{p.event ?? p.hours ?? 'Каждый день'}</b></Fact>
+          <Fact icon="wallet" text={priceInfo(p).kind === 'level' ? 'Уровень цен' : 'Цена'} tone="yellow"><Price p={p} dark /></Fact>
+          <Fact icon="route" text={p.dist ? `${p.dist} пешком или на такси` : 'Как добраться'} tone="white">{p.metro ? <Metro name={p.metro} dark /> : <b>Без метро рядом</b>}</Fact>
+          <Fact icon="friends" text={fc.kids ? 'Можно с детьми' : 'Лучше всего'} tone="green"><b>{who.length ? who.join(', ').replace(/^./, (c) => c.toUpperCase()) : 'Как удобно'}</b></Fact>
         </div>
 
         {p.about && (
@@ -128,13 +128,22 @@ export function PlaceDetail({ id }: { id: string }) {
 
         <section className="alfa-card">
           <div className="row between center-y">
-            <span className="caps">Альфа за поход</span>
-            {p.partner && <Sticker bg="var(--red)" fg="#fff" rot={2} size="s">Партнёр</Sticker>}
+            <span className="alfa-card-title">Альфа за поход</span>
+            <AlfaLogo h={20} color="#fff" />
           </div>
           <div className="alfa-perks">
-            <Perk icon="nfc" title={p.partner ? 'NFC-метка на входе' : 'Штамп по оплате картой'} text="Штамп в паспорт района" />
-            <Perk icon="wallet" title={p.partner ? 'Кешбэк 7%' : 'Кешбэк 1%'} text="При оплате картой Альфы" />
-            <Perk icon="flame" title="+100 опыта" text="В Alfa Pass, с Мэтч+ за поход с другом вдвое больше" />
+            <div className="perk">
+              <span className="perk-art seal"><AlfaMark s={26} color="#fff" /></span>
+              <b>{p.partner ? 'NFC-штамп' : 'Штамп'}</b><span>в паспорт знатока города</span>
+            </div>
+            <div className="perk">
+              <span className="perk-art pct">{p.partner ? '7%' : '1%'}</span>
+              <b>Кешбэк</b><span>при оплате картой Альфы</span>
+            </div>
+            <div className="perk">
+              <span className="perk-art xp">+100</span>
+              <b>Опыт в Alfa Pass</b><span>с Мэтч+ за поход с другом вдвое больше</span>
+            </div>
           </div>
           {rating && <span className="muted">Вы уже были здесь и поставили {rating} из 5</span>}
           {stamped ? (
@@ -171,22 +180,13 @@ export function PlaceDetail({ id }: { id: string }) {
   )
 }
 
-function Fact({ icon, title, text, bg, rot }: { icon: IconName; title: string; text: string; bg: string; rot: number }) {
+function Fact({ icon, text, tone, children }: { icon: IconName; text: string; tone: 'red' | 'yellow' | 'white' | 'green'; children: React.ReactNode }) {
   return (
-    <div className="fact" style={{ background: bg, transform: `rotate(${rot}deg)` }}>
-      <Icon n={icon} s={22} />
-      <b>{title}</b>
-      <span>{text}</span>
+    <div className={`fact ${tone}`}>
+      <span className="fact-ic"><Icon n={icon} s={20} /></span>
+      <div className="fact-main">{children}</div>
+      <span className="fact-sub">{text}</span>
     </div>
   )
 }
 
-function Perk({ icon, title, text }: { icon: IconName; title: string; text: string }) {
-  return (
-    <div className="perk">
-      <span className="perk-ic"><Icon n={icon} s={22} /></span>
-      <b>{title}</b>
-      <span>{text}</span>
-    </div>
-  )
-}

@@ -142,6 +142,7 @@ a { text-decoration: none; }
   font-size: .9375rem; font-weight: 600; box-shadow: var(--sticker-shadow);
 }
 .sticker.s { height: 1.875rem; padding: 0 .75rem; font-size: .8125rem; border-radius: .9375rem; }
+.sticker, .big-sticker, .match-title, .hint-side, .perk-art.seal { -webkit-backface-visibility: hidden; backface-visibility: hidden; outline: 1px solid transparent; }
 .sticker.l { height: 3rem; padding: 0 1.5rem; font-size: 1.375rem; border-radius: 1.5rem; font-family: var(--display); }
 .chips-wrap { display: flex; flex-wrap: wrap; gap: .625rem; }
 .chip-toggle {
@@ -376,9 +377,21 @@ a { text-decoration: none; }
 .compat::before { content: ''; position: absolute; inset: .4375rem; border-radius: 50%; background: var(--bg); }
 .compat b { position: relative; font-family: var(--display); font-size: 1.25rem; font-weight: 700; }
 .fact-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .875rem; }
-.fact { padding: 1.125rem 1.25rem; border-radius: 1.375rem; color: #121213; display: flex; flex-direction: column; gap: .375rem; box-shadow: var(--sticker-shadow); }
-.fact b { font-size: 1.1875rem; line-height: 1.5rem; font-weight: 600; }
-.fact span { font-size: .875rem; font-weight: 600; opacity: .7; }
+.fact { position: relative; padding: 1.125rem 1.25rem 1.25rem; border-radius: 1.5rem; color: #121213; display: flex; flex-direction: column; gap: .5rem; min-height: 8.25rem; box-sizing: border-box; }
+.fact.red { background: var(--red); color: #fff; }
+.fact.yellow { background: #FFD43B; }
+.fact.white { background: #F7F7F9; }
+.fact.green { background: #3CDC84; color: #062814; }
+.fact-ic { width: 2.5rem; height: 2.5rem; border-radius: 50%; display: grid; place-items: center; background: rgba(0, 0, 0, .12); }
+.fact.red .fact-ic { background: rgba(255, 255, 255, .2); }
+.fact-main { font-size: 1.3125rem; line-height: 1.625rem; font-weight: 600; margin-top: auto; }
+.fact-main b { font-weight: 600; }
+.fact-sub { font-size: .875rem; font-weight: 600; opacity: .72; }
+.fact .price-chip { height: auto; padding: 0; background: none; border: 0; font-size: 1.5rem; line-height: 1.75rem; letter-spacing: .02em; color: #121213; }
+.fact .price-chip.lvl b { color: rgba(18, 18, 19, .25); }
+.fact .price-chip.lvl b.on { color: #121213; }
+.fact .metro { font-size: 1.3125rem; white-space: normal; }
+.fact .metro-m { width: 1.75rem; height: 1.75rem; font-size: 1rem; box-shadow: 0 0 0 .1875rem #F7F7F9; }
 .about-card { padding: 1.375rem 1.5rem; border-radius: 1.5rem; background: var(--s1); border: 1px solid var(--line); display: flex; flex-direction: column; gap: .75rem; align-items: flex-start; }
 .about-card p { margin: 0; font-size: 1.1875rem; line-height: 1.75rem; }
 .about-card p.clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
@@ -386,17 +399,24 @@ a { text-decoration: none; }
 .addr-card { display: flex; align-items: center; gap: .75rem; padding: .75rem .75rem .75rem 1rem; border-radius: 1.5rem; background: var(--s1); border: 1px solid var(--line); }
 .addr-main { display: flex; align-items: center; gap: .875rem; flex: 1; min-width: 0; }
 .addr-main b { font-size: 1.125rem; }
-.alfa-card { padding: 1.375rem 1.5rem; border-radius: 1.5rem; background: linear-gradient(135deg, #2A1514, #1C1C1E 60%); border: 1px solid rgba(239, 49, 36, .35); display: flex; flex-direction: column; gap: 1rem; }
-.alfa-perks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; }
+.alfa-card { position: relative; overflow: hidden; padding: 1.5rem 1.5rem 1.625rem; border-radius: 1.75rem; background: radial-gradient(120% 90% at 100% 0%, #FF5A4C 0%, rgba(255, 90, 76, 0) 55%), linear-gradient(160deg, #EF3124, #C4170C); color: #fff; display: flex; flex-direction: column; gap: 1.25rem; }
+.alfa-card::after { content: ''; position: absolute; right: -3rem; bottom: -4rem; width: 14rem; height: 14rem; border-radius: 50%; border: 2rem solid rgba(255, 255, 255, .07); pointer-events: none; }
+.alfa-card-title { font-family: var(--display); font-size: 1.5rem; font-weight: 700; letter-spacing: -.01em; }
+.alfa-card .muted, .alfa-card .stamp-have { color: rgba(255, 255, 255, .85); }
+.alfa-card .btn.red { background: #fff; color: var(--red); }
+.alfa-perks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
 .perk { display: flex; flex-direction: column; gap: .25rem; }
-.perk-ic { width: 2.75rem; height: 2.75rem; border-radius: .875rem; background: rgba(239, 49, 36, .16); color: #FF8F85; display: flex; align-items: center; justify-content: center; margin-bottom: .375rem; }
-.perk b { font-size: 1.0625rem; }
-.perk span { font-size: .875rem; color: var(--t2); line-height: 1.25rem; }
+.perk-art { width: 4rem; height: 4rem; margin-bottom: .625rem; border-radius: 50%; display: grid; place-items: center; font-family: var(--display); font-weight: 700; }
+.perk-art.seal { border: .1875rem dashed rgba(255, 255, 255, .85); box-shadow: inset 0 0 0 .3125rem rgba(255, 255, 255, .14); transform: rotate(-10deg); }
+.perk-art.pct { background: #fff; color: var(--red); font-size: 1.375rem; }
+.perk-art.xp { background: #FFD43B; color: #2A2205; font-size: 1.125rem; border-radius: 1.25rem; width: auto; padding: 0 .875rem; justify-self: start; align-self: flex-start; }
+.perk b { font-size: 1.125rem; }
+.perk span { font-size: .9375rem; color: rgba(255, 255, 255, .82); line-height: 1.3rem; }
 .detail-body { padding: .75rem var(--pad) 0; display: flex; flex-direction: column; gap: 1.375rem; }
 .detail-body .muted.row { font-weight: 600; font-size: 1.0625rem; }
 .match-banner {
   display: flex; align-items: center; gap: 1rem; padding: 1.125rem 1.25rem; border-radius: 1.5rem;
-  background: var(--mint); color: #0E2A1A; transform: rotate(-.8deg); box-shadow: 0 .375rem 0 rgba(0, 0, 0, .35);
+  background: var(--mint); color: #0E2A1A; box-shadow: 0 .375rem 0 rgba(0, 0, 0, .35);
 }
 .match-banner b { font-family: var(--head); font-size: 1.1875rem; font-weight: 600; }
 .match-banner span { font-size: .9375rem; font-weight: 600; opacity: .75; }
@@ -423,6 +443,7 @@ a { text-decoration: none; }
 .like-who svg { color: var(--want); fill: var(--want); }
 .m-mini { font-style: normal; font-weight: 700; font-size: .8125rem; opacity: .9; }
 .mini-tag { height: 1.875rem; padding: 0 .75rem; border-radius: .9375rem; display: inline-flex; align-items: center; gap: .375rem; font-size: .875rem; font-weight: 600; }
+.mini-tag.l { height: 2.125rem; font-size: .9375rem; padding: 0 .875rem; border-radius: 1.0625rem; }
 .mini-tag.white { background: #fff; color: #121213; }
 .mini-tag.yellow { background: #FFD43B; color: #2A2205; }
 .mini-tag.been { background: var(--want); color: #08140C; }
@@ -445,7 +466,7 @@ a { text-decoration: none; }
 
 /* ---------- план ---------- */
 .thumb { width: 3.25rem; height: 3.25rem; border-radius: 1rem; object-fit: cover; flex: none; }
-.sticker-frame { border: .25rem solid #F2F3F5; box-sizing: border-box; transform: rotate(-3deg); }
+.sticker-frame { border: .25rem solid #F2F3F5; box-sizing: border-box; }
 .slot {
   display: flex; align-items: center; gap: 1rem; padding: 1rem 1.125rem; border-radius: 1.375rem; text-align: left;
   background: var(--s1); border: .125rem solid transparent; transition: background .15s, border-color .15s;
@@ -484,14 +505,16 @@ a { text-decoration: none; }
 .day-pick.on { background: var(--mint); color: #0E2A1A; border-color: transparent; }
 .day-pick.on span { color: #0E2A1A; }
 .plan-cta { display: flex; flex-direction: column; gap: .75rem; margin-top: auto; }
-.result-photo { width: 18.75rem; height: 12.5rem; border-radius: 1.5rem; object-fit: cover; transform: rotate(2deg); }
+.result-photo { width: 18.75rem; height: 12.5rem; border-radius: 1.5rem; object-fit: cover; }
 
 /* ---------- карта ---------- */
 /* Поверх WebGL — только плотные панели без размытия: blur над живой картой Safari пересчитывает каждый кадр */
 .map-screen { background: #18171B; }
 .map-box { position: absolute; inset: 0; }
 .map-fade { position: absolute; left: 0; right: 0; top: 0; height: 12rem; pointer-events: none; background: linear-gradient(180deg, rgba(18, 18, 20, .85) 0%, rgba(18, 18, 20, .45) 55%, rgba(18, 18, 20, 0) 100%); }
-.map-top { position: absolute; top: var(--top); left: var(--pad); right: var(--pad); z-index: 6; }
+.map-top { position: absolute; top: var(--top); left: var(--pad); right: var(--pad); z-index: 6; display: flex; gap: .75rem; align-items: flex-start; }
+.map-top .search { flex: 1; min-width: 0; }
+.alfa-badge.s { width: 3.5rem; height: 3.5rem; }
 .search { border-radius: 1.75rem; background: #232227; border: 1px solid var(--line); box-shadow: 0 .5rem 1.5rem rgba(0, 0, 0, .35); overflow: hidden; }
 .search-row { height: 3.5rem; display: flex; align-items: center; gap: .75rem; padding: 0 1.25rem; color: var(--t2); }
 .search input { flex: 1; min-width: 0; background: none; border: 0; outline: none; font-size: 1.125rem; font-weight: 600; color: var(--t1); }
@@ -514,6 +537,7 @@ a { text-decoration: none; }
 }
 .map-legend i { width: 2.75rem; height: .5rem; border-radius: .25rem; background: linear-gradient(90deg, rgba(239, 49, 36, .25), #EF3124 60%, #FFCAC7); }
 .map-controls { position: absolute; right: var(--pad); top: 50%; transform: translateY(-50%); z-index: 3; display: flex; flex-direction: column; gap: .75rem; align-items: center; transition: opacity .2s; }
+.map-attrib { position: absolute; left: .75rem; bottom: .5rem; z-index: 2; font-size: .625rem; color: rgba(255, 255, 255, .35); pointer-events: none; }
 .map-controls.hide { opacity: 0; pointer-events: none; }
 .ctrl-group { display: flex; flex-direction: column; border-radius: 1.5rem; background: #232227; border: 1px solid var(--line); box-shadow: 0 .375rem 1rem rgba(0, 0, 0, .35); overflow: hidden; }
 .ctrl-group button { width: 3.5rem; height: 3.5rem; display: grid; place-items: center; color: var(--t1); background: none; border: 0; }
@@ -575,7 +599,7 @@ a { text-decoration: none; }
 .mini-place b { font-size: .9375rem; }
 
 /* ---------- компания ---------- */
-.who-card { display: flex; align-items: center; gap: 1rem; padding: 1.125rem 1.25rem; border-radius: 1.5rem; background: var(--mint); color: #0E2A1A; transform: rotate(-.6deg); box-shadow: 0 .375rem 0 rgba(0, 0, 0, .35); }
+.who-card { display: flex; align-items: center; gap: 1rem; padding: 1.125rem 1.25rem; border-radius: 1.5rem; background: var(--mint); color: #0E2A1A; box-shadow: 0 .375rem 0 rgba(0, 0, 0, .35); }
 .way { display: flex; align-items: center; gap: 1rem; padding: 1.125rem 1.25rem; border-radius: 1.5rem; background: var(--s1); border: 1px solid var(--line); text-align: left; color: var(--t1); }
 .way.on { border: .1875rem solid var(--mint); background: rgba(160, 250, 198, .08); }
 .way-ic { width: 3rem; height: 3rem; border-radius: .875rem; background: var(--s2); display: flex; align-items: center; justify-content: center; flex: none; }
@@ -584,7 +608,7 @@ a { text-decoration: none; }
 .cta-bottom { position: absolute; left: var(--pad); right: var(--pad); bottom: 1.75rem; }
 .cta-bottom > .btn { width: 100%; }
 .screen.has-cta .cta-bottom { position: sticky; bottom: 0; margin-top: auto; padding: 1rem 0 0; background: linear-gradient(0deg, var(--bg) 70%, rgba(18, 18, 19, 0)); }
-.result-hero { position: relative; height: 22.5rem; border-radius: 2rem; overflow: hidden; transform: rotate(.8deg); text-align: left; color: #fff; flex: none; }
+.result-hero { position: relative; height: 22.5rem; border-radius: 2rem; overflow: hidden; text-align: left; color: #fff; flex: none; }
 .result-text { position: absolute; left: 1.75rem; bottom: 1.5rem; display: flex; flex-direction: column; gap: .25rem; }
 
 /* ---------- профиль ---------- */
@@ -740,7 +764,7 @@ a { text-decoration: none; }
 .task.done { border-color: rgba(60, 220, 132, .4); }
 .task.done .task-xp { color: var(--want); }
 
-.season-card { display: flex; align-items: center; gap: 1.25rem; padding: 1.5rem 1.625rem; border-radius: 1.875rem; background: var(--sky); color: #0B1F35; text-align: left; box-shadow: 0 .375rem 0 rgba(0, 0, 0, .35); transform: rotate(-.6deg); }
+.season-card { display: flex; align-items: center; gap: 1.25rem; padding: 1.5rem 1.625rem; border-radius: 1.875rem; background: var(--sky); color: #0B1F35; text-align: left; box-shadow: 0 .375rem 0 rgba(0, 0, 0, .35); }
 .season-card span { font-size: .9375rem; line-height: 1.3125rem; }
 .season-mini { display: grid; grid-template-columns: auto auto; align-items: baseline; gap: .125rem .5rem; flex: none; }
 .season-mini b { font-family: var(--display); font-size: 2.25rem; line-height: 2.5rem; text-align: right; }

@@ -10,7 +10,6 @@ const HALO = '#141317'
 // Случайные подписи из OSM, которые путают на демо (например, магазин «Oleg Gruz»)
 const JUNK = ['Oleg Gruz', 'Олег Груз']
 const NOT_JUNK: ExpressionSpecification = ['all', ...['name', 'name:ru', 'name:latin', 'name_en', 'name:en'].map((k) => ['!', ['in', ['coalesce', ['get', k], ''], ['literal', JUNK]]])] as ExpressionSpecification
-const LABEL: ExpressionSpecification = ['format', ['get', 'name'], {}, ['case', ['has', 'sub'], '\n', ''], {}, ['coalesce', ['get', 'sub'], ''], { 'font-scale': 0.82, 'text-color': ['case', ['get', 'match'], '#A0FAC6', '#FFCF99'] }]
 // Цвета категорий (те же, что у пинов в mapIcons)
 const CAT: Record<string, string> = {
   food: '#FFCF99', bar: '#D6F09A', coffee: '#9EDFFF', active: '#A0FAC6', culture: '#DFBFFF',
@@ -140,18 +139,26 @@ export function mapStyle(base: string): StyleSpecification {
         },
       },
       {
-        id: 'pins', type: 'symbol', source: 'places', minzoom: 10,
+        // Фото-пины: партнёры и крупные события видны издалека, остальные с 12-го зума. Подпись под пином с 13-го
+        id: 'pins', type: 'symbol', source: 'places', minzoom: 10, maxzoom: 14.8,
         layout: {
-          'icon-image': ['concat', 'pin-', ['get', 'cat'], ['case', ['get', 'liked'], '-liked', ''], ['case', ['get', 'big'], '-big', '']],
-          'icon-size': ['interpolate', ['linear'], ['zoom'], 10, 0.66, 14, 0.9, 16, 1],
-          'icon-padding': 3,
+          'icon-image': ['step', ['zoom'], ['case', ['get', 'big'], ['get', 'img'], ''], 12, ['get', 'img']],
+          'icon-anchor': 'bottom',
+          'icon-size': ['interpolate', ['linear'], ['zoom'], 10, 0.72, 13, 0.9, 14.5, 1],
+          'icon-padding': 2,
           'symbol-sort-key': ['get', 'rank'],
-          // Подписи: у партнёров и крупных событий уже издалека, у остальных вблизи. Вторая строка — дата события или «мэтч»
-          'text-field': ['step', ['zoom'], ['case', ['get', 'big'], LABEL, ''], 14, LABEL],
-          'text-font': ['Noto Sans Bold'], 'text-size': ['case', ['get', 'big'], 14, 13], 'text-anchor': 'left', 'text-justify': 'left', 'text-offset': ['case', ['get', 'big'], ['literal', [1.75, 0]], ['literal', [1.35, 0]]],
-          'text-max-width': 10, 'text-optional': true, 'text-padding': 3,
+          'text-field': ['step', ['zoom'], '', 13, ['get', 'name']],
+          'text-font': ['Noto Sans Bold'], 'text-size': 12, 'text-anchor': 'top', 'text-offset': [0, 0.25], 'text-max-width': 9, 'text-optional': true,
         },
         paint: { 'text-color': '#F2F3F5', 'text-halo-color': '#121213', 'text-halo-width': 1.8 },
+      },
+      {
+        // Вблизи — белые плашки с фото, временем и «% тебе», как на слайде 12. Не влезает — остаётся точка
+        id: 'bubbles', type: 'symbol', source: 'places', minzoom: 14.8,
+        layout: {
+          'icon-image': ['get', 'bb'], 'icon-anchor': 'bottom-left', 'icon-offset': [-22, 0],
+          'icon-padding': 2, 'symbol-sort-key': ['get', 'rank'],
+        },
       },
       {
         id: 'sel', type: 'symbol', source: 'sel',

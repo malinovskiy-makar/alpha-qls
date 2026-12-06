@@ -164,3 +164,129 @@ export function selPin(map: MLMap, id: string, url: string | undefined, cat: Cat
   }
   return imageId
 }
+
+// ---------- Фото-пины и плашки как на слайде 12 ----------
+// Пин: круглое фото в белом (у партнёров — красном) кольце, значок «А» у партнёров, зелёное сердце у мэтча.
+// Плашка вблизи: белая капсула с фото, названием, временем и «94% тебе».
+export type PinLook = { id: string; cat: Category; url: string; name: string; sub: string; pct: number; partner: boolean; match: boolean; liked: boolean }
+
+const photos = new Map<string, HTMLImageElement | 'loading' | 'fail'>()
+const drawn = new Map<string, string>() // imageId → подпись вида, чтобы не перерисовывать то же самое
+const latest = new Map<string, PinLook>() // последний вид места: фото может догрузиться после смены лайка
+
+function cover(g: CanvasRenderingContext2D, img: HTMLImageElement | undefined, cx: number, cy: number, r: number, fill: string) {
+  g.save(); g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.clip()
+  g.fillStyle = fill; g.fillRect(cx - r, cy - r, 2 * r, 2 * r)
+  if (img) {
+    const k = Math.max((2 * r) / img.width, (2 * r) / img.height)
+    g.drawImage(img, cx - (img.width * k) / 2, cy - (img.height * k) / 2, img.width * k, img.height * k)
+  }
+  g.restore()
+}
+
+function heart(g: CanvasRenderingContext2D, x: number, y: number, s: number, color: string) {
+  g.save(); g.translate(x - s / 2, y - s / 2); g.scale(s / 24, s / 24); g.fillStyle = color
+  g.fill(new Path2D('M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2Z')); g.restore()
+}
+
+function badges(g: CanvasRenderingContext2D, l: PinLook, cx: number, cy: number, r: number) {
+  if (l.partner) {
+    const bx = cx + r * 0.78, by = cy - r * 0.78
+    g.fillStyle = '#EF3124'; g.beginPath(); g.arc(bx, by, 8.5, 0, Math.PI * 2); g.fill()
+    g.strokeStyle = '#fff'; g.lineWidth = 1.6; g.stroke()
+    g.fillStyle = '#fff'; g.font = '700 10px Onest, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('А', bx, by + 0.5)
+  }
+  if (l.match || l.liked) {
+    const bx = cx - r * 0.78, by = cy + r * 0.78
+    g.fillStyle = l.match ? '#3CDC84' : '#fff'; g.beginPath(); g.arc(bx, by, 8, 0, Math.PI * 2); g.fill()
+    heart(g, bx, by + 0.5, 11, l.match ? '#fff' : '#EF3124')
+  }
+}
+
+function drawPin(l: PinLook, img?: HTMLImageElement) {
+  const S = 64, cx = S / 2, cy = 28, r = 21, tip = cy + r + 9
+  const { c, g } = canvas(S, tip + 1)
+  g.fillStyle = 'rgba(0,0,0,.45)'; g.beginPath(); g.arc(cx, cy + 3, r + 4, 0, Math.PI * 2); g.fill()
+  const ring = l.partner ? '#EF3124' : '#fff'
+  g.fillStyle = ring; g.beginPath(); g.arc(cx, cy, r + 3, 0, Math.PI * 2); g.fill()
+  g.beginPath(); g.moveTo(cx - 6, cy + r); g.lineTo(cx, tip); g.lineTo(cx + 6, cy + r); g.fill()
+  cover(g, img, cx, cy, r, CAT_COLOR[l.cat])
+  if (!img) glyph(g, GLYPH[l.cat], cx, cy, 20, '#141416', 2)
+  badges(g, l, cx, cy, r)
+  return c
+}
+
+function drawBubble(l: PinLook, img?: HTMLImageElement) {
+  const H = 46, r = 17, pad = 5
+  const meas = canvas(1, 1).g
+  meas.font = '700 13px Onest, sans-serif'
+  const name = l.name.length > 24 ? l.name.slice(0, 23) + '…' : l.name
+  const wName = meas.measureText(name).width
+  meas.font = '500 10.5px Onest, sans-serif'
+  const sub = l.sub.length > 30 ? l.sub.slice(0, 29) + '…' : l.sub
+  const wSub = sub ? meas.measureText(sub).width + 10 : 0
+  const showPct = l.pct >= 85
+  const W = Math.ceil(pad + 2 * r + 9 + Math.max(wName, wSub) + 14)
+  const top = showPct ? 10 : 2
+  const tipY = top + H + 8
+  const { c, g } = canvas(W + 6, tipY + 1)
+  // тень и капсула
+  g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.roundRect(1, top + 3, W, H, H / 2); g.fill()
+  g.fillStyle = '#fff'; g.beginPath(); g.roundRect(0, top, W, H, H / 2); g.fill()
+  if (l.partner) { g.strokeStyle = '#EF3124'; g.lineWidth = 2; g.stroke() }
+  // хвостик под фото: кончик ровно в точке места
+  const cx = pad + r, cy = top + H / 2
+  g.fillStyle = '#fff'; g.beginPath(); g.moveTo(cx - 6, top + H - 1); g.lineTo(cx, tipY); g.lineTo(cx + 6, top + H - 1); g.fill()
+  cover(g, img, cx, cy, r, CAT_COLOR[l.cat])
+  if (!img) glyph(g, GLYPH[l.cat], cx, cy, 18, '#141416', 2)
+  badges(g, l, cx, cy, r)
+  const tx = pad + 2 * r + 9
+  g.textAlign = 'left'; g.textBaseline = 'alphabetic'
+  g.fillStyle = '#121213'; g.font = '700 13px Onest, sans-serif'; g.fillText(name, tx, sub ? cy - 2 : cy + 4.5)
+  if (sub) {
+    g.fillStyle = '#EF3124'; g.beginPath(); g.arc(tx + 3, cy + 9.5, 2.6, 0, Math.PI * 2); g.fill()
+    g.fillStyle = '#5B5A63'; g.font = '500 10.5px Onest, sans-serif'; g.fillText(sub, tx + 10, cy + 13)
+  }
+  if (showPct) {
+    const t = `${l.pct}% тебе`
+    g.font = '700 10px Onest, sans-serif'
+    const w = g.measureText(t).width + 14
+    const x = W - w - 4
+    g.fillStyle = '#3CDC84'; g.beginPath(); g.roundRect(x, 1, w, 17, 8.5); g.fill()
+    g.fillStyle = '#062814'; g.fillText(t, x + 7, 13)
+  }
+  return { c, ax: cx }
+}
+
+const key = (l: PinLook) => [l.partner, l.match, l.liked, l.pct >= 85 ? l.pct : 0, l.sub].join('|')
+
+/** Регистрирует фото-пин и плашку места. Сначала рисует цветную заглушку, после загрузки фото — то же с фото.
+ *  Возвращает id картинок для свойств точки. */
+export function placeImages(map: MLMap, l: PinLook) {
+  const pinId = `ph-${l.id}`, bubId = `bb-${l.id}`
+  latest.set(l.id, l)
+  const k = key(l)
+  const p = photos.get(l.url)
+  const img = p instanceof HTMLImageElement ? p : undefined
+  const paint = (im?: HTMLImageElement) => {
+    const l = latest.get(pinId.slice(3))!
+    const k = key(l)
+    add(map, pinId, drawPin(l, im))
+    const b = drawBubble(l, im)
+    // плашка меняет ширину от текста: пересоздаём картинку, а не обновляем
+    if (map.hasImage(bubId)) map.removeImage(bubId)
+    const g = b.c.getContext('2d')!
+    map.addImage(bubId, g.getImageData(0, 0, b.c.width, b.c.height), { pixelRatio: DPR })
+    drawn.set(pinId, k + (im ? '|img' : ''))
+  }
+  if (drawn.get(pinId) !== k + (img ? '|img' : '')) paint(img)
+  if (!p) {
+    photos.set(l.url, 'loading')
+    const im = new Image()
+    im.decoding = 'async'
+    im.onload = () => { photos.set(l.url, im); if (map.hasImage(pinId)) paint(im) }
+    im.onerror = () => photos.set(l.url, 'fail')
+    im.src = l.url
+  }
+  return { img: pinId, bb: bubId, ax: 5 + 17 }
+}

@@ -7,12 +7,13 @@ import type { FeatureCollection, Point } from 'geojson'
 import { Icon } from '../components/Icon'
 import { Photo } from '../components/Photo'
 import { Sticker } from '../components/Sticker'
+import { AlfaMark } from '../components/Brand'
 import { AvatarStack } from '../components/Avatar'
 import { useBackend } from '../lib/useBackend'
 import { useNav } from '../lib/nav'
 import { sound } from '../lib/feedback'
 import { heatData, mapStyle } from '../lib/mapStyle'
-import { addBaseIcons, CAT_COLOR, selPin } from '../lib/mapIcons'
+import { addBaseIcons, CAT_COLOR, placeImages, selPin } from '../lib/mapIcons'
 import { CATEGORY_LABEL, HILTON, photoCount, photoUrl, routeUrl, type Category, type Place, fromWhere } from '../data/places'
 import { NO_FILTERS, filtersCount, passes, type Filters } from '../data/facets'
 import { FilterSheet } from './Feed'
@@ -32,6 +33,14 @@ function shortWhen(e?: string) {
   const m = e.match(/(\d{1,2})\s+([а-яё]{3})[а-яё]*(?:\s*[·,]\s*(\d{1,2}:\d{2}))?/i)
   if (m) return `${m[1]} ${m[2]}${m[3] ? ', ' + m[3] : ''}`
   return e.length > 18 ? undefined : e
+}
+
+/** Фото-пин и плашка для каждой точки: сначала заглушка цвета категории, фото догружается само */
+function registerImages(m: maplibregl.Map, data: FeatureCollection) {
+  for (const f of data.features) {
+    const q = f.properties as { id: string; cat: Category; url: string; name: string; sub: string; pct: number; partner: boolean; match: boolean; liked: boolean }
+    placeImages(m, q)
+  }
 }
 
 export function MapScreen({ active }: { active: boolean }) {
@@ -91,12 +100,12 @@ export function MapScreen({ active }: { active: boolean }) {
         const m = matchBy.get(p.id)
         const liked = reactions[p.id] === 'want'
         const big = !!(p.partner || p.big)
-        const sub = m ? `Мэтч: ${m.friends.map((x) => x.name).join(', ')}` : shortWhen(p.event)
-        return { id: p.id, cat: p.category ?? 'culture', name: p.name, liked, big, match: !!m, rank: (m ? 0 : liked ? 1 : big ? 2 : p.event ? 3 : 4) + i / 1000, ...(sub ? { sub } : {}) }
+        const sub = m ? `Мэтч: ${m.friends.map((x) => x.name).join(', ')}` : shortWhen(p.event) ?? p.type
+        return { id: p.id, cat: p.category ?? 'culture', name: p.name, liked, big, match: !!m, partner: !!p.partner, url: photoUrl(p), pct: b.compat(p.id), img: `ph-${p.id}`, bb: `bb-${p.id}`, rank: (m ? 0 : liked ? 1 : big ? 2 : p.event ? 3 : 4) + i / 1000, sub }
       })(),
       geometry: { type: 'Point', coordinates: p.ll },
     })),
-  }), [visible, reactions, matchBy])
+  }), [visible, reactions, matchBy, b])
   const dataRef = useRef(data)
   dataRef.current = data
 
@@ -124,6 +133,7 @@ export function MapScreen({ active }: { active: boolean }) {
     m.on('load', () => {
       if (!icons) { icons = true; addBaseIcons(m) }
       ;(m.getSource('heat') as maplibregl.GeoJSONSource).setData(heatData(b.places()))
+      registerImages(m, dataRef.current)
       ;(m.getSource('places') as maplibregl.GeoJSONSource).setData(dataRef.current)
       ready.current = true
       setLoaded(true)
@@ -134,7 +144,7 @@ export function MapScreen({ active }: { active: boolean }) {
     // Тап: ищем ближайшее место в радиусе пальца — по пину или по точке
     m.on('click', (e) => {
       const r = 18
-      const hits = m.queryRenderedFeatures([[e.point.x - r, e.point.y - r], [e.point.x + r, e.point.y + r]], { layers: ['sel', 'pins', 'dots'] })
+      const hits = m.queryRenderedFeatures([[e.point.x - r, e.point.y - r], [e.point.x + r, e.point.y + r]], { layers: ['sel', 'bubbles', 'pins', 'dots'] })
       if (hits.some((f) => f.layer.id === 'sel')) return
       let best: string | null = null, bd = Infinity
       for (const f of hits) {
@@ -159,8 +169,10 @@ export function MapScreen({ active }: { active: boolean }) {
 
   // Данные мест: только при смене фильтра или лайка
   useEffect(() => {
-    if (!loaded) return
-    ;(map.current?.getSource('places') as maplibregl.GeoJSONSource | undefined)?.setData(data)
+    const m = map.current
+    if (!loaded || !m) return
+    registerImages(m, data)
+    ;(m.getSource('places') as maplibregl.GeoJSONSource | undefined)?.setData(data)
   }, [data, loaded])
 
   // Перелёт камеры при первом открытии вкладки
@@ -185,6 +197,7 @@ export function MapScreen({ active }: { active: boolean }) {
     const not = selected ? ['!=', ['get', 'id'], selected.id] : null
     m.setFilter('pins', not as maplibregl.FilterSpecification | null)
     m.setFilter('dots', not as maplibregl.FilterSpecification | null)
+    m.setFilter('bubbles', not as maplibregl.FilterSpecification | null)
     if (!selected) { src.setData(EMPTY); return }
     const img = selPin(m, selected.id, photoCount(selected) ? photoUrl(selected) : undefined, selected.category)
     src.setData({ type: 'FeatureCollection', features: [{ type: 'Feature', properties: { img, name: selected.name }, geometry: { type: 'Point', coordinates: selected.ll } }] })
@@ -257,11 +270,12 @@ export function MapScreen({ active }: { active: boolean }) {
       <div className="map-fade" aria-hidden="true" />
 
       <div className="map-top">
+        <span className="alfa-badge s" aria-hidden="true"><AlfaMark s={20} color="#fff" /></span>
         <div className={`search ${searching && q ? 'open' : ''}`}>
           <label className="search-row">
             <Icon n="search" s={22} />
             <input value={q} onChange={(e) => setQ(e.target.value)} onFocus={() => setSearching(true)} onBlur={() => setTimeout(() => setSearching(false), 150)}
-              placeholder="Место, кухня или метро" aria-label="Поиск места" enterKeyHint="search"
+              placeholder="Куда пойдём? Место, кухня или метро" aria-label="Поиск места" enterKeyHint="search"
               onKeyDown={(e) => { if (e.key === 'Enter' && results[0]) pick(results[0].id); if (e.key === 'Escape') setQ('') }} />
             {q && <button className="link-btn" onClick={() => setQ('')} aria-label="Очистить"><Icon n="x" s={18} /></button>}
           </label>
@@ -302,6 +316,7 @@ export function MapScreen({ active }: { active: boolean }) {
         )}
       </AnimatePresence>
 
+      <span className="map-attrib">© OpenStreetMap</span>
       <div className={`map-controls ${selected && sheetBig ? 'hide' : ''}`}>
         <div className="ctrl-group">
           <button aria-label="Приблизить" onClick={() => zoomBy(1)}><Icon n="plus" s={24} /></button>
