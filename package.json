@@ -14,7 +14,8 @@
     "ios": "node scripts/media.mjs && npm run build && npx cap sync ios && npx cap open ios",
     "ios:sync": "npm run build && npx cap sync ios",
     "deploy": "node scripts/media.mjs && npm run build && npx -y netlify-cli deploy --prod --no-build --dir=dist",
-    "media": "node scripts/media.mjs"
+    "media": "node scripts/media.mjs",
+    "photos": "node scripts/photos.mjs && node scripts/media.mjs"
   },
   "dependencies": {
     "@capacitor/core": "^8.6.3",

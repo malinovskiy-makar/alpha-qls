@@ -4,7 +4,7 @@ import { Photo } from '../components/Photo'
 import { Icon } from '../components/Icon'
 import { Avatar, AvatarStack } from '../components/Avatar'
 import { Sticker } from '../components/Sticker'
-import { MatchLogo, Metro, Price } from '../components/Brand'
+import { CatTag, MatchLogo, Metro, Price } from '../components/Brand'
 import { useBackend } from '../lib/useBackend'
 import { useNav } from '../lib/nav'
 import { celebrate, sound } from '../lib/feedback'
@@ -267,8 +267,8 @@ function SwipeCard({ p, x, y, T, want, nope, open, setOpen, onCommit, onInfo, on
           </div>
         )}
         <div className="card-chips">
-          <Sticker bg="var(--sky)" fg="#0B1F35" rot={-2}>{p.type}</Sticker>
-          {badge && <Sticker bg="var(--peach)" fg="#3A2208" rot={1.5}>{badge}</Sticker>}
+          <CatTag>{p.type}</CatTag>
+          {badge && <span className="mini-tag yellow l"><Icon n="clock" s={15} w={2.4} />{badge}</span>}
           {p.partner && <span className="chip-alfa">Партнёр Альфы</span>}
         </div>
         <div className="card-name-row">

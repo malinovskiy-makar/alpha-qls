@@ -1,3 +1,4 @@
+import SURF from '../data/surf.json'
 import type { Feature, FeatureCollection } from 'geojson'
 // Тёмный стиль карты в духе ночного режима Яндекс Карт, в цветах бренда.
 // Векторные тайлы OpenMapTiles (© OpenStreetMap, ODbL) лежат локально в public/map: карта работает без интернета.
@@ -27,7 +28,8 @@ export function mapStyle(base: string): StyleSpecification {
       heat: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       places: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       sel: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
-      hotel: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+      // Все кофейни сети Surf Coffee из OpenStreetMap: маленькие точки вблизи
+      chain: { type: 'geojson', data: { type: 'FeatureCollection', features: SURF.map((c) => ({ type: 'Feature', properties: { name: 'Surf Coffee' }, geometry: { type: 'Point', coordinates: c } })) } },
     },
     layers: [
       { id: 'bg', type: 'background', paint: { 'background-color': '#18171B' } },
@@ -129,6 +131,19 @@ export function mapStyle(base: string): StyleSpecification {
 
       // Наши места, как у Яндекса: каждое место всегда видно точкой на своём месте,
       // а крупный пин с подписью появляется там, где ему хватает места. Без кластеров точки не перескакивают при зуме.
+      {
+        id: 'chain-dots', type: 'circle', source: 'chain', minzoom: 13.6,
+        paint: {
+          'circle-color': '#9EDFFF', 'circle-radius': ['interpolate', ['linear'], ['zoom'], 13.6, 1.6, 16, 3.5],
+          'circle-stroke-color': '#121213', 'circle-stroke-width': 1, 'circle-opacity': ['interpolate', ['linear'], ['zoom'], 13.6, 0, 14.2, 0.9],
+          'circle-stroke-opacity': ['interpolate', ['linear'], ['zoom'], 13.6, 0, 14.2, 1],
+        },
+      },
+      {
+        id: 'chain-label', type: 'symbol', source: 'chain', minzoom: 15.6,
+        layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Regular'], 'text-size': 10.5, 'text-anchor': 'left', 'text-offset': [0.6, 0], 'text-optional': true },
+        paint: { 'text-color': '#9EDFFF', 'text-halo-color': '#121213', 'text-halo-width': 1.4 },
+      },
       {
         id: 'dots', type: 'circle', source: 'places',
         paint: {
