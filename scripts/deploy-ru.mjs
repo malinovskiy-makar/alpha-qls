@@ -23,5 +23,12 @@ if (!DEPLOY_SSH || !DEPLOY_PATH) {
 const run = (c) => execSync(c, { stdio: 'inherit' })
 run('node scripts/media.mjs')
 run('npm run build')
-run(`rsync -az --delete --exclude .well-known -e ssh dist/ "${DEPLOY_SSH}:${DEPLOY_PATH.replace(/\/?$/, '/')}"`)
+const dir = DEPLOY_PATH.replace(/\/?$/, '/')
+console.log('\nЗагружаю на сервер. Если спросит yes/no, напишите yes. Пароль от панели вводится невидимо.\n')
+try {
+  run(`rsync -az --delete --exclude .well-known -e ssh dist/ "${DEPLOY_SSH}:${dir}"`)
+} catch {
+  console.log('\nrsync не сработал, загружаю архивом. Введите пароль ещё раз.\n')
+  run(`COPYFILE_DISABLE=1 tar -czf - -C dist . | ssh "${DEPLOY_SSH}" "mkdir -p '${dir}' && tar -xzf - -C '${dir}'"`)
+}
 console.log('\nГотово, сайт обновлён.\n')

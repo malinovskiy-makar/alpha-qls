@@ -1,11 +1,6 @@
 # Для хостинга на Apache (Timeweb и т.п.). На Netlify этот файл ни на что не влияет.
 Options -Indexes
 DirectoryIndex index.html
-<IfModule mod_rewrite.c>
-  RewriteEngine On
-  RewriteCond %{HTTPS} off
-  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
-</IfModule>
 <IfModule mod_headers.c>
   <FilesMatch "^(index\.html)?$">
     Header set Cache-Control "no-cache"
