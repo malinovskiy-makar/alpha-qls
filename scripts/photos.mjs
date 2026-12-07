@@ -4,7 +4,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-const UA = { 'User-Agent': 'AlfaMatchDemo/1.0 (offline demo prototype; photos for local preview)' }
+const UA = { 'User-Agent': 'AlfaMatchDemo/1.0 (https://alfa-match-qls.netlify.app/; student case demo, one-time photo download)', 'Api-User-Agent': 'AlfaMatchDemo/1.0 (https://alfa-match-qls.netlify.app/)' }
 const API = 'https://ru.wikipedia.org/w/api.php'
 const SKIP = /logo|map|plan|схем|карт|герб|flag|coat|locator|icon|signature|подпись|\.svg|\.png|\.gif|\.tif/i
 const MAX = 4
