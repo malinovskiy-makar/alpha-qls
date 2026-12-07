@@ -11,7 +11,6 @@ import { AlfaMark } from '../components/Brand'
 import { AvatarStack } from '../components/Avatar'
 import { useBackend } from '../lib/useBackend'
 import { useNav } from '../lib/nav'
-import { sound } from '../lib/feedback'
 import { heatData, mapStyle } from '../lib/mapStyle'
 import { addBaseIcons, CAT_COLOR, placeImages, selPin } from '../lib/mapIcons'
 import { CATEGORY_LABEL, HILTON, photoCount, photoUrl, routeUrl, type Category, type Place, fromWhere } from '../data/places'
@@ -152,7 +151,7 @@ export function MapScreen({ active }: { active: boolean }) {
         const d = Math.hypot(pt.x - e.point.x, pt.y - e.point.y) - (f.layer.id === 'pins' ? 8 : 0)
         if (d < bd) { bd = d; best = String(f.properties?.id) }
       }
-      if (best) { sound.tap(); setSel(best) } else setSel(null)
+      if (best) { setSel(best) } else setSel(null)
     })
     for (const l of ['pins', 'dots']) {
       m.on('mouseenter', l, () => { m.getCanvas().style.cursor = 'pointer' })
@@ -258,7 +257,7 @@ export function MapScreen({ active }: { active: boolean }) {
   }
   const north = () => map.current?.easeTo({ bearing: 0, duration: 500 })
   const home = () => { setSel(null); map.current?.flyTo({ ...HOME, pitch: is3d ? HOME.pitch : 0, bearing: is3d ? HOME.bearing : 0, duration: 1200 }) }
-  const pick = (id: string) => { sound.tap(); setSel(id); setQ(''); setSearching(false); (document.activeElement as HTMLElement | null)?.blur() }
+  const pick = (id: string) => { setSel(id); setQ(''); setSearching(false); (document.activeElement as HTMLElement | null)?.blur() }
 
   return (
     <div className="screen map-screen">
@@ -338,8 +337,7 @@ export function MapScreen({ active }: { active: boolean }) {
           onLike={() => {
             const liked = reactions[selected.id] === 'want'
             const mm = b.react(selected.id, liked ? null : 'want')
-            if (!liked) sound.want()
-            if (mm) { sound.match(); nav.toast(`Мэтч! ${mm.friends.map((f) => f.name).join(', ')} тоже хотят сюда`) }
+            if (mm) { nav.toast(`Мэтч! ${mm.friends.map((f) => f.name).join(', ')} тоже хотят сюда`) }
           }}
           onOpen={() => nav.push({ kind: 'place', id: selected.id })} />}
       </AnimatePresence>

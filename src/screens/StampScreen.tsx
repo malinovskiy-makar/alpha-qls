@@ -6,7 +6,7 @@ import { useBackend } from '../lib/useBackend'
 import { placeById } from '../data/places'
 import { activeDistricts, districtOf } from '../data/districts'
 import { TASKS, levelOf } from '../data/pass'
-import { celebrate, sound } from '../lib/feedback'
+import { celebrate } from '../lib/feedback'
 import type { StampHow, StampResult } from '../lib/backend'
 import { plural } from './Feed'
 
@@ -50,9 +50,8 @@ export function StampScreen({ id, how, onClose, onPassport }: { id: string; how:
     animate(y, 0, { type: 'spring', stiffness: 120, damping: 13, mass: 1.1 })
     animate(rx, 0, { duration: 1.6, ease: [0.2, 0.7, 0.2, 1] })
     animate(ry, 0, { duration: 1.9, ease: [0.16, 0.8, 0.24, 1] }).then(() => wobble())
-    const t0 = setTimeout(() => sound.stamp(), 380)
     const t = setTimeout(() => { setLanded(true); if (res.fresh) celebrate(0.5, 0.36) }, 900)
-    return () => { clearTimeout(t0); clearTimeout(t); idle.current?.stop() }
+    return () => { clearTimeout(t); idle.current?.stop() }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [res])
 

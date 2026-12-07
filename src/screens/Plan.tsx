@@ -7,7 +7,7 @@ import { Sticker } from '../components/Sticker'
 import { useBackend } from '../lib/useBackend'
 import { useNav } from '../lib/nav'
 import { isNative } from '../lib/platform'
-import { celebrate, sound } from '../lib/feedback'
+import { celebrate } from '../lib/feedback'
 import { fromWhere, placeById, routeUrl } from '../data/places'
 import type { Rsvp } from '../lib/backend'
 
@@ -38,12 +38,10 @@ export function Plan({ id }: { id: string }) {
 
   const agree = () => {
     b.agree(id, best.id)
-    sound.match()
     celebrate(0.5, 0.35)
     setDone(true)
   }
   const answer = (r: Rsvp) => {
-    sound.tap()
     if (r === 'maybe') return setSheet('cond')
     b.rsvp(id, r)
     if (r === 'no') nav.toast('Друзья увидят, что вы не сможете. Можно предложить другое время')
@@ -86,7 +84,7 @@ export function Plan({ id }: { id: string }) {
           const top = s.id === best.id && s.votes.length > 1
           return (
             <motion.button key={s.id} layout className={`slot ${mine ? 'on' : ''}`} aria-pressed={mine} whileTap={{ scale: 0.98 }}
-              disabled={plan.rsvp === 'no'} onClick={() => { b.vote(id, s.id); sound.tap() }}>
+              disabled={plan.rsvp === 'no'} onClick={() => { b.vote(id, s.id) }}>
               <span className="slot-day" style={{ background: DAY_BG[i % 6], transform: `rotate(${DAY_ROT[i % 6]}deg)` }}>
                 <b>{s.day}</b><span>{s.weekday}</span>
               </span>
@@ -130,7 +128,7 @@ export function Plan({ id }: { id: string }) {
           <CondSheet friends={friends.map((f) => f.name)} onPick={(c) => { b.rsvp(id, 'maybe', c); setSheet(null) }} onClose={() => setSheet(null)} />
         )}
         {sheet === 'slot' && (
-          <SlotSheet onPick={(d, part) => { b.addSlot(id, d, part); sound.tap(); setSheet(null); nav.toast('Новое время добавлено. Друзья смогут за него проголосовать') }} onClose={() => setSheet(null)} />
+          <SlotSheet onPick={(d, part) => { b.addSlot(id, d, part); setSheet(null); nav.toast('Новое время добавлено. Друзья смогут за него проголосовать') }} onClose={() => setSheet(null)} />
         )}
       </AnimatePresence>
 

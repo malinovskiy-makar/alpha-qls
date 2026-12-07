@@ -6,7 +6,7 @@ import { Avatar, AvatarStack } from '../components/Avatar'
 import { Sticker } from '../components/Sticker'
 import { useBackend } from '../lib/useBackend'
 import { useNav } from '../lib/nav'
-import { clearConfetti, celebrate, sound } from '../lib/feedback'
+import { clearConfetti, celebrate } from '../lib/feedback'
 import { CATEGORY_LABEL, type Category, type Place } from '../data/places'
 import type { GroupPick, GroupTest } from '../lib/backend'
 import { plural } from './Feed'
@@ -75,7 +75,7 @@ export function GroupStart({ id }: { id: string }) {
             ))}
           </div>
           <div className="cta-bottom">
-            <button className="btn red" onClick={() => { sound.tap(); setStep('test'); nav.toast(way === 'link' ? 'Ссылка ушла в чат компании' : 'QR-код показан, друзья подключаются') }}>
+            <button className="btn red" onClick={() => { setStep('test'); nav.toast(way === 'link' ? 'Ссылка ушла в чат компании' : 'QR-код показан, друзья подключаются') }}>
               <Icon n="friends" s={22} /> Создать «{title}» и позвать
             </button>
           </div>
@@ -89,17 +89,17 @@ export function GroupStart({ id }: { id: string }) {
           <Choice title="Насколько далеко готовы ехать" opts={NEAR} val={test.near} set={(near) => setTest({ ...test, near })} />
           <div className="col gap-12">
             <span className="caps muted">Куда компания точно не пойдёт</span>
-            <span className="muted">Отметьте, и таких мест не будет среди 20 карточек. Можно ничего не отмечать.</span>
+            <span className="muted">Вычеркните то, что вам точно не подходит. Это стоп-лист, а не пожелания: таких мест не будет среди 20 карточек.</span>
             <div className="chips-wrap">
               {(Object.keys(CATEGORY_LABEL) as Category[]).filter((k) => k !== 'other').map((k) => {
                 const on = test.no.includes(k)
-                return <button key={k} className={`chip-toggle no-chip ${on ? 'on-red' : ''}`} aria-pressed={on} onClick={() => setTest({ ...test, no: on ? test.no.filter((x) => x !== k) : [...test.no, k] })}>{on && <Icon n="x" s={16} w={3} />}{CATEGORY_LABEL[k]}</button>
+                return <button key={k} className={`chip-toggle no-chip ${on ? 'on-red' : ''}`} aria-pressed={on} onClick={() => setTest({ ...test, no: on ? test.no.filter((x) => x !== k) : [...test.no, k] })}><span className="no-x"><Icon n="x" s={14} w={3} /></span><span className="no-t">{CATEGORY_LABEL[k]}</span></button>
               })}
             </div>
-            {test.no.length > 0 && <span className="muted s">Не покажем: {test.no.map((k) => CATEGORY_LABEL[k].toLowerCase()).join(', ')}</span>}
+            {test.no.length > 0 && <span className="no-sum">Вычеркнули: {test.no.map((k) => CATEGORY_LABEL[k].toLowerCase()).join(', ')}</span>}
           </div>
           <div className="cta-bottom">
-            <button className="btn red" onClick={() => { sound.tap(); setYes([]); setLeaders(null); setStep('swipe') }}>К карточкам</button>
+            <button className="btn red" onClick={() => { setYes([]); setLeaders(null); setStep('swipe') }}>К карточкам</button>
           </div>
         </>
       )}
@@ -136,7 +136,7 @@ function GroupDeck({ deck, onDone }: { deck: Place[]; onDone: (yes: string[]) =>
   const p = deck[i]
   const go = (dir: 1 | -1) => {
     if (!p) return
-    if (dir > 0) { yes.current.push(p.id); sound.want() } else sound.nope()
+    if (dir > 0) yes.current.push(p.id)
     animate(x, dir * 900, { duration: 0.28 })
     setTimeout(() => {
       x.jump(0)
@@ -183,7 +183,7 @@ function Waiting({ members, onDone }: { members: { id: string; name: string; col
   const [n, setN] = useState(0)
   useEffect(() => {
     if (n >= members.length) { const t = setTimeout(onDone, 900); return () => clearTimeout(t) }
-    const t = setTimeout(() => { setN(n + 1); sound.tap() }, 650 + (n % 3) * 250)
+    const t = setTimeout(() => { setN(n + 1) }, 650 + (n % 3) * 250)
     return () => clearTimeout(t)
   }, [n, members.length, onDone])
   return (
@@ -209,7 +209,7 @@ function Waiting({ members, onDone }: { members: { id: string; name: string; col
 function Result({ picks, title, members, company, onClose, onReplay }: { picks: GroupPick[]; title: string; members: string[]; company: string; onClose: () => void; onReplay: (ids: string[]) => void }) {
   const nav = useNav()
   const b = useBackend()
-  useEffect(() => { sound.match(); celebrate(0.5, 0.3) }, [])
+  useEffect(() => { celebrate(0.5, 0.3) }, [])
   if (!picks.length) return <p className="muted l">Под эти условия не нашлось мест. Попробуйте смягчить тест.</p>
   const top = picks.slice(0, 3)
   const best = top[0]

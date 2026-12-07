@@ -5,7 +5,6 @@ import { Icon } from '../components/Icon'
 import { Avatar, AvatarStack } from '../components/Avatar'
 import { useBackend } from '../lib/useBackend'
 import { useNav } from '../lib/nav'
-import { sound } from '../lib/feedback'
 import { plural } from './Feed'
 import { ScreenHead } from '../components/Brand'
 import { PUBLIC_URL } from '../lib/platform'
@@ -31,7 +30,7 @@ export function Friends() {
         </div>
       </header>
 
-      <button className="add-friend" onClick={() => { sound.tap(); setInvite(true) }}>
+      <button className="add-friend" onClick={() => { setInvite(true) }}>
         <span className="add-ic"><Icon n="plus" s={24} w={2.6} /></span>
         <span className="col grow left"><b className="t-20">Добавить друга</b><span>QR-код, ссылка или номер телефона</span></span>
         <Icon n="qr" s={24} />
@@ -118,7 +117,6 @@ function InviteSheet({ onClose }: { onClose: () => void }) {
     const pretty = '+7 ' + digits.slice(-10).replace(/(\d{3})(\d{3})(\d{2})(\d{2})/, '$1 $2-$3-$4')
     setSent((s) => [pretty, ...s])
     setPhone('')
-    sound.want()
     nav.toast('Приглашение отправлено по СМС')
   }
 

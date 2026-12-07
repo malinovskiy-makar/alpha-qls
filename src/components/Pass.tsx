@@ -31,12 +31,11 @@ export function TaskRow({ t, s, onOpen }: { t: Task; s: Stats; onOpen?: () => vo
   )
 }
 
-/** Небольшая картинка награды без пиктограмм: рамка показана на аватаре, титул — стикером, звук — волной */
+/** Небольшая картинка награды без пиктограмм: рамка показана на аватаре, титул — стикером */
 export function RewardArt({ r, me }: { r: Reward; me: { name: string; color: string; photo?: string | null } }) {
   switch (r.kind) {
     case 'frame': return <span className="r-art"><Avatar u={{ ...me, frame: r.frame }} size={52} /></span>
     case 'title': case 'poster': return <span className="r-art title"><b>{r.titleText}</b></span>
-    case 'sound': return <span className="r-art wave">{[5, 11, 17, 9, 14, 6, 12].map((h, i) => <i key={i} style={{ height: `${h / 16}rem`, animationDelay: `${i * 0.09}s` }} />)}</span>
     case 'cashback': return <span className="r-art cash"><b>{r.title.includes('×2') ? '×2' : '+1%'}</b></span>
     case 'event': return <span className="r-art ticket"><b>+1</b></span>
     case 'gift': return <span className="r-art gift"><AlfaMark s={11} color="#EF3124" /><b>{r.art}</b></span>

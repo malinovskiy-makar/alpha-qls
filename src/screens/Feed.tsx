@@ -7,7 +7,7 @@ import { Sticker } from '../components/Sticker'
 import { CatTag, MatchLogo, Metro, Price } from '../components/Brand'
 import { useBackend } from '../lib/useBackend'
 import { useNav } from '../lib/nav'
-import { celebrate, sound } from '../lib/feedback'
+import { celebrate } from '../lib/feedback'
 import { CATEGORY_LABEL, photoCount, type Category, type Place, fromWhere } from '../data/places'
 import { NO_FILTERS, QUICK, filtersCount, passes, type Filters, type Who } from '../data/facets'
 import type { Match } from '../lib/backend'
@@ -50,7 +50,6 @@ export function Feed() {
     busy.current = true
     setOpen(false)
     const w = stage.current?.offsetWidth ?? 800
-    if (dir > 0) sound.want(); else sound.nope()
     animate(x, dir * w * 1.5, { type: 'spring', bounce: 0, visualDuration: 0.34, velocity: dir * Math.max(Math.abs(velocity), 1400) })
     animate(y, y.get() + 30, { duration: 0.34 })
     const id = top.id
@@ -59,7 +58,7 @@ export function Feed() {
       x.jump(0)
       y.jump(0)
       busy.current = false
-      if (m) { setMatch(m); sound.match(); celebrate() }
+      if (m) { setMatch(m); celebrate() }
     }, 300)
   }
 
@@ -84,13 +83,11 @@ export function Feed() {
     const id = rating.id
     setRating(null)
     setOpen(false)
-    sound.tap()
     animate(y, -1400, { type: 'spring', bounce: 0, visualDuration: 0.4 })
     setTimeout(() => { b.visit(id, score); x.jump(0); y.jump(0); nav.toast(score >= 4 ? 'Спасибо! Покажем больше похожих мест' : 'Спасибо! Похожие места будут попадаться реже') }, 320)
   }
 
   const toggleQuick = (k: (typeof QUICK)[number][0]) => {
-    sound.tap()
     setF({ ...f, quick: f.quick.includes(k) ? f.quick.filter((q) => q !== k) : [...f.quick, k] })
   }
 
@@ -252,7 +249,6 @@ function SwipeCard({ p, x, y, T, want, nope, open, setOpen, onCommit, onInfo, on
         if (!r || n < 2 || (cx > r.left + r.width * 0.3 && cx < r.right - r.width * 0.3)) return
         const right = cx >= r.right - r.width * 0.3
         setPhoto((i) => (right ? (i + 1) % n : (i - 1 + n) % n))
-        sound.tap()
       }}
       initial={false}>
       <Photo p={p} i={n < 2 ? p.hero : ((p.hero - 1 + photo) % n) + 1} className="card-photo" eager />
@@ -286,7 +282,7 @@ function SwipeCard({ p, x, y, T, want, nope, open, setOpen, onCommit, onInfo, on
           {tags.map((t, i) => <Sticker key={t + i} bg={TAGS[i]} fg={TAG_FG[i]} rot={TAG_ROT[i]}>{t}</Sticker>)}
           <Price p={p} />
         </div>
-        <button className={`card-about ${open ? 'open' : ''}`} aria-expanded={open} onClick={() => { sound.tap(); setOpen(!open) }}>
+        <button className={`card-about ${open ? 'open' : ''}`} aria-expanded={open} onClick={() => { setOpen(!open) }}>
           <span className="about-text">{about}</span>
           {open && (
             <span className="about-more">
@@ -298,7 +294,7 @@ function SwipeCard({ p, x, y, T, want, nope, open, setOpen, onCommit, onInfo, on
           <span className="about-toggle">{open ? 'Свернуть' : 'Подробнее'}<Icon n="chev" s={16} w={2.6} /></span>
         </button>
         <div className="card-foot">
-          {p.ad ? <AdMark name={p.ad} /> : <span />}
+          {p.ad ? <AdMark /> : <span />}
           <button className="been-btn" onClick={onVisited}><Icon n="check" s={18} w={2.6} />Уже был</button>
         </div>
       </div>
@@ -306,14 +302,9 @@ function SwipeCard({ p, x, y, T, want, nope, open, setOpen, onCommit, onInfo, on
   )
 }
 
-/** Маркировка рекламы по 38-ФЗ: пометка «Реклама», рекламодатель и идентификатор (erid выдаёт ОРД при размещении) */
-export function AdMark({ name }: { name: string }) {
-  const [more, setMore] = useState(false)
-  return (
-    <button className="ad-mark" onClick={() => setMore(!more)} aria-expanded={more}>
-      <b>Реклама</b>{more ? <span>Рекламодатель: {name}. erid присваивается при размещении</span> : <span>· {name}</span>}
-    </button>
-  )
+/** Пометка рекламы: только слово «Реклама» */
+export function AdMark() {
+  return <span className="ad-mark"><b>Реклама</b></span>
 }
 
 const BUDGETS: [Filters['budget'], string][] = [[0, 'Любой'], [1000, 'До 1 000 ₽'], [3000, 'До 3 000 ₽'], [5000, 'До 5 000 ₽']]
@@ -363,11 +354,12 @@ export function FilterSheet({ f, all, onChange, onClose }: { f: Filters; all: Pl
             })}
           </div>
         </div>
-        <div className="filter-switches">
-          <label className="setting"><span className="grow">Можно с детьми</span>
-            <input type="checkbox" role="switch" className="switch" checked={f.kids} onChange={(e) => set({ kids: e.target.checked })} /></label>
-          <label className="setting"><span className="grow">Кешбэк и штамп от Альфы</span>
-            <input type="checkbox" role="switch" className="switch" checked={f.cashback} onChange={(e) => set({ cashback: e.target.checked })} /></label>
+        <div className="filter-group">
+          <span className="caps muted">Ещё</span>
+          <div className="chips-wrap">
+            <button className={`chip-toggle ${f.kids ? 'on' : ''}`} aria-pressed={f.kids} onClick={() => set({ kids: !f.kids })}>Можно с детьми</button>
+            <button className={`chip-toggle ${f.cashback ? 'on' : ''}`} aria-pressed={f.cashback} onClick={() => set({ cashback: !f.cashback })}>Кешбэк и штамп от Альфы</button>
+          </div>
         </div>
         <button className="btn red" disabled={!shown} onClick={onClose}>{shown ? `Показать ${shown} ${plural(shown, 'место', 'места', 'мест')}` : 'Ничего не нашлось'}</button>
       </motion.section>

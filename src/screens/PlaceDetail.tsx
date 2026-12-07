@@ -6,7 +6,7 @@ import { stampDate } from '../components/StampMark'
 import { AvatarStack } from '../components/Avatar'
 import { useBackend } from '../lib/useBackend'
 import { useNav } from '../lib/nav'
-import { celebrate, sound } from '../lib/feedback'
+import { celebrate } from '../lib/feedback'
 import { CATEGORY_LABEL, photoCount, placeById, priceInfo, routeUrl, yandexPlaceUrl } from '../data/places'
 import { AlfaLogo, AlfaMark, CatTag, Metro, Price } from '../components/Brand'
 import { facets } from '../data/facets'
@@ -34,13 +34,12 @@ export function PlaceDetail({ id }: { id: string }) {
 
   const react = (want: boolean) => {
     const m = b.react(id, want ? 'want' : 'nope')
-    if (want) sound.want(); else sound.nope()
-    if (m) { sound.match(); celebrate(); nav.toast(`Мэтч! ${m.friends.map((f) => f.name).join(', ')} тоже хотят сюда`) }
+    if (m) { celebrate(); nav.toast(`Мэтч! ${m.friends.map((f) => f.name).join(', ')} тоже хотят сюда`) }
   }
   const copy = async () => {
     try { await navigator.clipboard.writeText(`${p.addr}, Москва`); nav.toast('Адрес скопирован') } catch { nav.toast(p.addr) }
   }
-  const flip = (dir: 1 | -1) => { if (n > 1) { sound.tap(); setPhoto((i) => (i + dir + n) % n) } }
+  const flip = (dir: 1 | -1) => { if (n > 1) { setPhoto((i) => (i + dir + n) % n) } }
 
   return (
     <div className="screen detail scroll">

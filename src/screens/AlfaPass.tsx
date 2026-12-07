@@ -6,7 +6,7 @@ import { AlfaMark } from '../components/Brand'
 import { useBackend } from '../lib/useBackend'
 import { useNav } from '../lib/nav'
 import { MAX_LEVEL, REWARDS, SEASON, XP, daysLeft, levelOf, unlocked, type Reward } from '../data/pass'
-import { celebrate, clearConfetti, sound } from '../lib/feedback'
+import { celebrate, clearConfetti } from '../lib/feedback'
 import { plural } from './Feed'
 
 // Alfa Pass: уровень сезона, задания и две дорожки наград. Бесплатная открыта всем, Мэтч+ даёт больше.
@@ -30,9 +30,7 @@ export function AlfaPass() {
     const on = prefs.fx.includes(r.fx)
     b.setPrefs({ fx: on ? prefs.fx.filter((x) => x !== r.fx) : [...prefs.fx, r.fx] })
     if (!on) {
-      if (r.fx === 'bells') sound.match()
-      else if (r.fx === 'snow') sound.want()
-      else { clearConfetti(); celebrate(0.5, 0.5) }
+      clearConfetti(); celebrate(0.5, 0.5)
     }
     nav.toast(on ? `«${r.title}» выключен` : `«${r.title}» включён`)
   }
@@ -127,7 +125,7 @@ export function AlfaPass() {
               <h2 className="h2">Мэтч+</h2>
               <div className="plus-list">
                 <span><Icon n="check" s={20} w={2.6} />Вдвое больше опыта за походы с друзьями</span>
-                <span><Icon n="check" s={20} w={2.6} />Подарки у партнёров: кофе, закуска на компанию, час караоке, прокат коньков</span>
+                <span><Icon n="check" s={20} w={2.6} />Подарки: кофе в Surf Coffee, сет в Kochegar, час караоке в Fillary, коньки на катке</span>
                 <span><Icon n="check" s={20} w={2.6} />Кешбэк ×2 у партнёра сезона и 10% в выходные</span>
                 <span><Icon n="check" s={20} w={2.6} />Билеты на события партнёров на день раньше</span>
               </div>

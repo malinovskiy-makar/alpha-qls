@@ -71,8 +71,6 @@ export interface Backend {
   setAvatar(dataUrl: string | null): void
   prefs(): Prefs
   setPrefs(p: Partial<Prefs>): void
-  sound(): boolean
-  setSound(on: boolean): void
   reset(): void
   subscribe(cb: () => void): () => void
 }
@@ -402,9 +400,7 @@ class LocalBackend implements Backend {
   setAvatar(dataUrl: string | null) { this.commit({ avatar: dataUrl }) }
   prefs() { return this.s.prefs }
   setPrefs(p: Partial<Prefs>) { this.commit({ prefs: { ...this.s.prefs, ...p } }) }
-  sound() { return this.s.sound }
-  setSound(on: boolean) { this.commit({ sound: on }) }
-  reset() { this.deckCache = null; this.commit({ ...fresh(), name: this.s.name, sound: this.s.sound, avatar: this.s.avatar, prefs: this.s.prefs }) }
+  reset() { this.deckCache = null; this.commit({ ...fresh(), name: this.s.name, avatar: this.s.avatar, prefs: this.s.prefs }) }
 
   subscribe(cb: () => void) {
     this.listeners.add(cb)

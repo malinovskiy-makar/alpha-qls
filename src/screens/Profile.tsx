@@ -133,14 +133,6 @@ export function Profile() {
       <section className="col gap-16">
         <h2 className="display-s">Настройки</h2>
         <div className="settings">
-          <label className="setting">
-            <Icon n="phone" s={22} /><span className="grow">Пуш о мэтчах и планах</span>
-            <input type="checkbox" role="switch" className="switch" checked={prefs.push} onChange={(e) => b.setPrefs({ push: e.target.checked })} />
-          </label>
-          <label className="setting">
-            <Icon n="sound" s={22} /><span className="grow">Звуки свайпа и мэтча</span>
-            <input type="checkbox" role="switch" className="switch" checked={b.sound()} onChange={(e) => b.setSound(e.target.checked)} />
-          </label>
           <button className="setting" onClick={() => { b.reset(); nav.toast('Лента начата заново'); nav.setTab('feed') }}>
             <Icon n="reset" s={22} /><span className="grow left">Начать ленту заново</span><Icon n="chev" s={20} />
           </button>

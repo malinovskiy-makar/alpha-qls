@@ -9,6 +9,9 @@ import '@fontsource/unbounded/cyrillic-800.css'
 import './styles.css'
 import { loadMedia } from './data/media'
 import { applyMedia } from './data/places'
+import { fitScreen } from './lib/fit'
+
+fitScreen()
 
 // Без щипка-масштаба: приложение не должно «стягиваться»
 for (const ev of ['gesturestart', 'gesturechange']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false })
