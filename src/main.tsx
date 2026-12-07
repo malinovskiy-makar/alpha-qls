@@ -10,6 +10,8 @@ import './styles.css'
 import { loadMedia } from './data/media'
 import { applyMedia } from './data/places'
 import { fitScreen } from './lib/fit'
+import { personPhoto } from './data/media'
+import { DEMO_FRIENDS } from './data/people'
 
 fitScreen()
 
@@ -18,4 +20,8 @@ for (const ev of ['gesturestart', 'gesturechange']) document.addEventListener(ev
 
 // Сначала читаем список фото: места без фото не должны мелькнуть в ленте
 const start = () => createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)
-void Promise.race([loadMedia(), new Promise((r) => setTimeout(r, 1500))]).then(() => { applyMedia(); start() })
+void Promise.race([loadMedia(), new Promise((r) => setTimeout(r, 1500))]).then(() => {
+  applyMedia()
+  DEMO_FRIENDS.forEach((f) => { const u = personPhoto(f.id); if (u) f.photo = u }) // реальные фото друзей, если скачаны
+  start()
+})

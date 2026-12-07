@@ -11,9 +11,20 @@ const MAX = 4
 
 const places = JSON.parse(readFileSync(join(process.cwd(), 'src/data/places.extra.json'), 'utf8')).filter((p) => p.wiki)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+// Википедия отвечает 429, если качать быстро: ждём и пробуем снова, до 6 раз
+async function grab(u) {
+  for (let i = 0; i < 6; i++) {
+    const r = await fetch(u, { headers: UA })
+    if (r.status !== 429 && r.status < 500) return r
+    const wait = Number(r.headers.get('retry-after')) * 1000 || 2000 * 2 ** i
+    console.log(`  …Википедия просит подождать ${Math.round(wait / 1000)} с`)
+    await sleep(wait)
+  }
+  return fetch(u, { headers: UA })
+}
 async function api(params) {
   const u = API + '?' + new URLSearchParams({ format: 'json', formatversion: '2', origin: '*', ...params })
-  const r = await fetch(u, { headers: UA })
+  const r = await grab(u)
   if (!r.ok) throw new Error(`Википедия ответила ${r.status}`)
   return r.json()
 }
@@ -50,13 +61,13 @@ for (const p of places) {
     if (urls.length) mkdirSync(dir, { recursive: true })
     let n = 0
     for (const u of urls) {
-      const r = await fetch(u, { headers: UA })
+      const r = await grab(u)
       if (!r.ok) continue
       writeFileSync(join(dir, String(++n).padStart(2, '0') + '.jpg'), Buffer.from(await r.arrayBuffer()))
-      await sleep(250)
+      await sleep(900)
     }
     if (n) { ok++; console.log(`✓ ${p.name}: ${n} фото`) } else { fail.push(p.name); console.log(`✗ ${p.name}: фото не нашлось`) }
   } catch (e) { fail.push(p.name); console.log(`✗ ${p.name}: ${e.message}`) }
-  await sleep(300)
+  await sleep(1000)
 }
 console.log(`\nГотово: скачано для ${ok} мест.${fail.length ? ` Без фото (в приложении их не будет): ${fail.join(', ')}` : ''}`)
