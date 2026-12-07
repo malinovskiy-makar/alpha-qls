@@ -13,6 +13,7 @@
     "typecheck": "tsc -b --noEmit",
     "ios": "node scripts/media.mjs && npm run build && npx cap sync ios && npx cap open ios",
     "ios:sync": "npm run build && npx cap sync ios",
+    "deploy:ru": "node scripts/deploy-ru.mjs",
     "deploy": "node scripts/media.mjs && npm run build && npx -y netlify-cli deploy --prod --no-build --dir=dist",
     "media": "node scripts/media.mjs",
     "photos": "node scripts/photos.mjs; node scripts/extras.mjs; node scripts/media.mjs"
