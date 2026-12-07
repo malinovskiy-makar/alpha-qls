@@ -15,6 +15,7 @@ import { FriendProfile } from './screens/FriendProfile'
 import { GroupStart, GroupResult } from './screens/Group'
 import { AlfaPass } from './screens/AlfaPass'
 import { Season } from './screens/Season'
+import { Districts } from './screens/Districts'
 import { StampScreen } from './screens/StampScreen'
 
 export default function App() {
@@ -84,6 +85,7 @@ export default function App() {
                 {top.kind === 'groupResult' && <GroupResult id={top.id} />}
                 {top.kind === 'pass' && <AlfaPass />}
                 {top.kind === 'season' && <Season />}
+                {top.kind === 'districts' && <Districts />}
               </motion.div>
             )}
           </AnimatePresence>

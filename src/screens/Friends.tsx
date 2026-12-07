@@ -7,9 +7,9 @@ import { useBackend } from '../lib/useBackend'
 import { useNav } from '../lib/nav'
 import { sound } from '../lib/feedback'
 import { plural } from './Feed'
+import { ScreenHead } from '../components/Brand'
 import { PUBLIC_URL } from '../lib/platform'
 
-const ROT = [-4, 3, -2]
 
 export function Friends() {
   const b = useBackend()
@@ -22,8 +22,8 @@ export function Friends() {
 
   return (
     <div className="screen scroll pad">
+      <ScreenHead title="Друзья" />
       <header className="page-head">
-        <h1 className="h1">Друзья</h1>
         <div className="head-stats">
           <span><b>{friends.length}</b> {plural(friends.length, 'друг', 'друга', 'друзей')}</span>
           <span><b>{companies.length}</b> {plural(companies.length, 'компания', 'компании', 'компаний')}</span>
@@ -39,9 +39,12 @@ export function Friends() {
 
       <h2 className="h2">Мои компании</h2>
       <div className="col gap-12">
-        {companies.map((c, i) => (
+        {companies.map((c) => (
           <div key={c.id} className="company">
-            <span className="company-ic" style={{ background: c.color, transform: `rotate(${ROT[i % 3]}deg)` }}>{c.name[0]}</span>
+            <span className="company-ava" style={{ background: c.color }}>
+              {c.members.slice(0, 4).map((id) => { const f = b.friend(id)!; return <i key={id} style={{ backgroundImage: f.photo ? `url(${f.photo})` : undefined, backgroundColor: f.color }} /> })}
+              {c.members.length > 4 && <b>+{c.members.length - 3}</b>}
+            </span>
             <div className="col gap-6 grow">
               <b className="t-21">{c.name}</b>
               <span className="row gap-10 muted">

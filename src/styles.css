@@ -579,12 +579,12 @@ a { text-decoration: none; }
 .sent-row { padding: .5rem 0; font-weight: 600; }
 .add-friend {
   display: flex; align-items: center; gap: 1rem; padding: 1.125rem 1.25rem; border-radius: 1.5rem; text-align: left;
-  background: var(--lime); color: #1F2A05; box-shadow: 0 .375rem 0 rgba(0, 0, 0, .35); transition: transform .12s;
+  background: var(--red); color: #fff; box-shadow: 0 .375rem 0 rgba(0, 0, 0, .35); transition: transform .12s;
 }
 .add-friend:active { transform: translateY(.25rem); box-shadow: 0 .125rem 0 rgba(0, 0, 0, .35); }
 .add-friend span span { font-size: .9375rem; font-weight: 600; opacity: .75; }
 .add-friend b { font-family: var(--head); font-weight: 600; }
-.add-ic { width: 3rem; height: 3rem; border-radius: 50%; background: #1F2A05; color: var(--lime); display: flex; align-items: center; justify-content: center; flex: none; }
+.add-ic { width: 3rem; height: 3rem; border-radius: 50%; background: #fff; color: var(--red); display: flex; align-items: center; justify-content: center; flex: none; }
 .company { display: flex; align-items: center; gap: 1.125rem; padding: 1.25rem; border-radius: 1.625rem; background: var(--s1); border: 1px solid var(--line); }
 .company-ic { width: 4rem; height: 4rem; border-radius: 1.25rem; flex: none; color: #121213; box-shadow: var(--sticker-shadow); font-family: var(--head); font-size: 1.375rem; font-weight: 600; display: flex; align-items: center; justify-content: center; }
 .friend-row { display: flex; align-items: center; gap: 1rem; padding: .875rem 0; border-bottom: 1px solid var(--line); color: var(--t1); text-align: left; }
@@ -808,6 +808,23 @@ a { text-decoration: none; }
 .xp-ways { display: flex; flex-wrap: wrap; gap: .5rem; }
 .xp-ways span { height: 2.125rem; padding: 0 .75rem; border-radius: 1.0625rem; background: var(--s2); display: inline-flex; align-items: center; gap: .375rem; font-size: .875rem; color: var(--t2); font-weight: 600; }
 .xp-ways b { color: var(--t1); }
+.plus-sell { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 1.125rem; padding: 1.625rem 1.75rem 1.5rem; border-radius: 2rem; color: #fff;
+  background: radial-gradient(90% 80% at 100% 0%, rgba(255, 212, 59, .35), rgba(255, 212, 59, 0) 60%), linear-gradient(150deg, #EF3124 0%, #B5130A 100%); }
+.plus-sell::after { content: '+'; position: absolute; right: -1.5rem; bottom: -6rem; font-family: var(--display); font-weight: 800; font-size: 20rem; line-height: 1; color: rgba(255, 255, 255, .08); pointer-events: none; }
+.plus-logo { font-family: var(--display); font-weight: 800; font-size: 2.25rem; letter-spacing: -.02em; }
+.plus-logo b { color: #FFD43B; }
+.plus-price { height: 2.25rem; padding: 0 1rem; border-radius: 1.125rem; background: rgba(0, 0, 0, .22); display: inline-flex; align-items: center; font-weight: 600; }
+.plus-head { font-family: var(--display); font-size: 1.5rem; line-height: 1.875rem; font-weight: 700; max-width: 30rem; }
+.plus-gifts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; position: relative; z-index: 1; }
+.plus-gift { display: flex; flex-direction: column; align-items: flex-start; gap: .5rem; font-size: .875rem; font-weight: 600; line-height: 1.125rem; }
+.plus-points { display: flex; flex-wrap: wrap; gap: .5rem; position: relative; z-index: 1; }
+.plus-points span { height: 2.25rem; padding: 0 .875rem; border-radius: 1.125rem; background: rgba(255, 255, 255, .14); display: inline-flex; align-items: center; gap: .375rem; font-weight: 600; font-size: .9375rem; }
+.plus-points b { color: #FFD43B; font-family: var(--display); }
+.btn.white { background: #fff; color: var(--red); position: relative; z-index: 1; }
+.btn.ghost-light { background: rgba(255, 255, 255, .16); color: #fff; position: relative; z-index: 1; }
+.plus-note { font-size: .8125rem; opacity: .8; text-align: center; position: relative; z-index: 1; }
+.r-art.gift { flex-direction: column; gap: .125rem; background: #fff; color: var(--red); border-radius: .875rem; box-shadow: 0 0 0 .1875rem rgba(255, 212, 59, .9); }
+.r-art.gift b { font-family: var(--display); font-weight: 800; font-size: .8125rem; letter-spacing: .02em; }
 .plus-card { display: flex; align-items: center; gap: 1rem; padding: 1.375rem 1.625rem; border-radius: 1.625rem; background: var(--pink); color: #4A1410; text-align: left; box-shadow: 0 .3125rem 0 rgba(0, 0, 0, .35); }
 .plus-card span { font-size: .9375rem; line-height: 1.3125rem; }
 .plus-card.on { background: var(--s1); color: var(--t1); border: .125rem solid var(--pink); box-shadow: none; }
@@ -819,7 +836,7 @@ a { text-decoration: none; }
 .track-head h2 { grid-column: 1 / -1; }
 .track-head .caps { color: var(--t2); }
 .track-head .caps:nth-of-type(1) { grid-column: 2; }
-.track-head .caps.plus { color: var(--pink); }
+.track-head .caps.plus { color: #fff; background: var(--red); padding: .25rem .75rem; border-radius: .75rem; justify-self: start; }
 .track { display: flex; flex-direction: column; gap: .75rem; position: relative; }
 .track::before { content: ''; position: absolute; left: 1.4375rem; top: 1.5rem; bottom: 1.5rem; width: .125rem; background: var(--s3); }
 .track-row { display: grid; grid-template-columns: 3rem 1fr 1fr; gap: .75rem; align-items: stretch; position: relative; }
@@ -829,7 +846,7 @@ a { text-decoration: none; }
 .reward { display: flex; align-items: center; gap: .875rem; padding: .875rem 1rem; border-radius: 1.25rem; background: var(--s1); border: 1px solid var(--line); position: relative; min-height: 5.5rem; box-sizing: border-box; }
 .reward b { font-size: 1rem; line-height: 1.25rem; font-weight: 600; }
 .reward span:not(.r-art):not(.r-state):not(.r-lock) { font-size: .8125rem; line-height: 1.125rem; color: var(--t2); }
-.reward.is-plus { border-color: rgba(255, 202, 199, .3); }
+.reward.is-plus { border-color: rgba(239, 49, 36, .55); background: linear-gradient(135deg, rgba(239, 49, 36, .16), var(--s1) 70%); }
 .reward.locked > .r-art, .reward.locked > .col { opacity: .5; }
 .reward.locked { padding-right: 2rem; }
 .reward.empty { background: transparent; border: 0; }
@@ -917,6 +934,63 @@ a { text-decoration: none; }
 
 /* Телефон (жюри открывает сайт по NFC-метке): тот же макет, но крупнее и с меньшими полями.
    Ширина 390 px ≈ 27 rem, поэтому подписи читаются, а сетки складываются в одну-две колонки */
+
+/* ---------- паспорт знатока города ---------- */
+.passport { display: flex; flex-direction: column; gap: 1.25rem; padding: 1.75rem; border-radius: 2rem; background: #F7F7F9; color: #121213; position: relative; overflow: hidden; }
+.passport::before { content: ''; position: absolute; right: -4rem; top: -4rem; width: 16rem; height: 16rem; border-radius: 50%; border: 2.25rem dashed rgba(239, 49, 36, .12); pointer-events: none; }
+.pp-head { display: flex; flex-direction: column; gap: .625rem; position: relative; }
+.pp-kicker { align-self: flex-start; height: 2rem; padding: 0 .875rem; border-radius: 1rem; background: var(--red); color: #fff; display: inline-flex; align-items: center; gap: .375rem; font-weight: 700; font-size: .875rem; letter-spacing: .03em; text-transform: uppercase; }
+.pp-title { margin: 0; font-family: var(--display); font-weight: 800; font-size: 2.375rem; line-height: 2.75rem; letter-spacing: -.02em; }
+.pp-text { margin: 0; font-size: 1.0625rem; line-height: 1.5rem; color: #45444C; max-width: 36rem; }
+.pp-stats { display: flex; flex-wrap: wrap; gap: .5rem; }
+.pp-stats span { height: 2.25rem; padding: 0 .875rem; border-radius: 1.125rem; background: #fff; border: 1px solid #E3E3E8; display: inline-flex; align-items: center; gap: .375rem; font-weight: 600; font-size: .9375rem; }
+.pp-stats b { font-family: var(--display); color: var(--red); }
+.passport .stamp-strip { min-height: 8rem; }
+.stamp-slot { width: 8rem; height: 8rem; flex: none; border-radius: 50%; border: .1875rem dashed #C9C8D0; display: grid; place-items: center; text-align: center; font-size: .8125rem; font-weight: 600; color: #8D8C95; padding: 1rem; box-sizing: border-box; }
+.pp-map { position: relative; border-radius: 1.5rem; background: #121213; padding: 1rem 1rem 3.75rem; overflow: hidden; }
+.pp-map .dmap { width: 100%; height: 17rem; }
+.pp-map-cta { position: absolute; left: 1rem; right: 1rem; bottom: .875rem; height: 2.75rem; border-radius: 1.375rem; background: #fff; color: #121213; display: flex; align-items: center; justify-content: center; gap: .5rem; font-weight: 700; }
+.dmap { display: block; width: 100%; height: auto; }
+.dm polygon { stroke: #121213; stroke-width: 2.5; stroke-linejoin: round; transition: fill .3s; }
+.dm.off polygon { fill: #1F1E23; stroke: #2B2A30; }
+.dm.none polygon { fill: #4A4950; }
+.dm.part polygon { fill: #FFD43B; }
+.dm.done polygon { fill: var(--red); }
+.dm:not(.off) { cursor: pointer; }
+.dm-l text { text-anchor: middle; font-family: Onest, sans-serif; font-weight: 600; font-size: 17px; fill: #fff; paint-order: stroke; stroke: rgba(18, 18, 19, .75); stroke-width: 4px; pointer-events: none; }
+.dm-l .dm-n { font-family: Unbounded, sans-serif; font-weight: 700; font-size: 20px; }
+.dm-l.part text { fill: #2A2205; stroke: rgba(255, 212, 59, .8); }
+.dm-box { border-radius: 1.75rem; background: #121213; border: 1px solid var(--line); padding: .75rem; }
+.dm-legend { display: flex; flex-wrap: wrap; gap: .5rem; }
+.dm-legend span { height: 2.25rem; padding: 0 .875rem; border-radius: 1.125rem; background: var(--s1); border: 1px solid var(--line); display: inline-flex; align-items: center; gap: .5rem; font-weight: 600; font-size: .9375rem; }
+.dm-legend i { width: .875rem; height: .875rem; border-radius: .25rem; }
+.dm-legend i.done { background: var(--red); } .dm-legend i.part { background: #FFD43B; } .dm-legend i.none { background: #4A4950; }
+
+/* аватар компании: мозаика из лиц участников */
+.company-ava { width: 4.5rem; height: 4.5rem; flex: none; border-radius: 1.375rem; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: .1875rem; padding: .1875rem; box-sizing: border-box; position: relative; }
+.company-ava i { border-radius: 1.0625rem; background-size: cover; background-position: center; }
+.company-ava i:first-child { border-top-left-radius: 1.1875rem; }
+.company-ava b { position: absolute; right: .1875rem; bottom: .1875rem; width: calc(50% - .28rem); height: calc(50% - .28rem); border-radius: 1.0625rem; background: #121213; color: #fff; display: grid; place-items: center; font-size: .8125rem; }
+/* итоги сезона в стиле «историй» */
+.wrapped { gap: 1.25rem; }
+.w-story { position: relative; overflow: hidden; border-radius: 2.25rem; padding: 2rem 2rem 2.25rem; display: flex; flex-direction: column; gap: .875rem; min-height: 22rem; box-sizing: border-box; justify-content: flex-end; }
+.w-story::after { content: ''; position: absolute; right: -5rem; top: -5rem; width: 18rem; height: 18rem; border-radius: 50%; background: rgba(255, 255, 255, .16); pointer-events: none; }
+.w-huge { margin: 0; font-family: var(--display); font-weight: 800; font-size: 3.75rem; line-height: 4rem; letter-spacing: -.03em; }
+.w-num { font-family: var(--display); font-weight: 800; font-size: 9rem; line-height: 8.5rem; letter-spacing: -.05em; }
+.w-num.s { font-size: 5.5rem; line-height: 5.5rem; }
+.w-big { font-family: var(--display); font-weight: 700; font-size: 2rem; line-height: 2.375rem; letter-spacing: -.02em; }
+.w-big.xl { font-size: 3.25rem; line-height: 3.625rem; }
+.w-kicker { align-self: flex-start; height: 2rem; padding: 0 .875rem; border-radius: 1rem; background: rgba(0, 0, 0, .14); display: inline-flex; align-items: center; font-weight: 700; font-size: .875rem; letter-spacing: .04em; text-transform: uppercase; }
+.w-kicker.red { background: var(--red); color: #fff; }
+.w-sub { font-size: 1.1875rem; line-height: 1.625rem; font-weight: 600; opacity: .85; color: inherit; }
+.w-chip { height: 2.5rem; padding: 0 1rem; border-radius: 1.25rem; background: rgba(255, 255, 255, .2); display: inline-flex; align-items: center; font-weight: 700; }
+.w-row { margin-top: .5rem; }
+.w-bars .taste-row span { color: inherit; font-weight: 600; }
+.w-bars .taste-track { background: rgba(26, 6, 54, .15); }
+.w-map { border-radius: 1.5rem; background: #121213; padding: .75rem; }
+.w-map .dmap { height: 15rem; }
+.w-story .season-stamps { margin: .5rem 0; }
+.w-share { width: 100%; }
 @media (max-width: 600px) and (orientation: portrait) {
   html { font-size: min(calc(100vw / 27), calc(100lvh / 52)); }
   :root { --pad: 1.25rem; }

@@ -4,7 +4,7 @@ import { StampMark, stampDate } from '../components/StampMark'
 import { XpBar } from '../components/Pass'
 import { useBackend } from '../lib/useBackend'
 import { placeById } from '../data/places'
-import { DISTRICT_GOAL, districtOf } from '../data/districts'
+import { activeDistricts, districtOf } from '../data/districts'
 import { TASKS, levelOf } from '../data/pass'
 import { celebrate, sound } from '../lib/feedback'
 import type { StampHow, StampResult } from '../lib/backend'
@@ -66,6 +66,7 @@ export function StampScreen({ id, how, onClose, onPassport }: { id: string; how:
     )
   }
 
+  activeDistricts() // считает цели районов по текущему набору мест
   const d = districtOf(p)
   const inDistrict = b.stamps().filter((x) => districtOf(placeById(x.id)!).id === d.id).length
   const before = levelOf(res.xpBefore), after = levelOf(res.xpAfter)
@@ -117,7 +118,7 @@ export function StampScreen({ id, how, onClose, onPassport }: { id: string; how:
       <motion.div className="ss-text" initial={{ opacity: 0, y: 24 }} animate={landed ? { opacity: 1, y: 0 } : {}} transition={{ duration: 0.45 }}>
         <span className="ss-caps">{res.fresh ? 'Штамп получен' : 'Этот штамп уже у вас'}</span>
         <b className="ss-title">{p.name}</b>
-        <span className="ss-sub">{d.name}: {Math.min(inDistrict, DISTRICT_GOAL)} из {DISTRICT_GOAL}{inDistrict >= DISTRICT_GOAL ? `, вы свой ${d.inName}` : ` до титула «Свой ${d.inName}»`}</span>
+        <span className="ss-sub">{d.name}: {Math.min(inDistrict, d.goal)} из {d.goal}{inDistrict >= d.goal ? `, вы свой ${d.inName}` : ` до титула «Свой ${d.inName}»`}</span>
       </motion.div>
 
       <motion.div className="ss-pass" initial={{ opacity: 0, y: 24 }} animate={landed ? { opacity: 1, y: 0 } : {}} transition={{ duration: 0.45, delay: 0.15 }}>

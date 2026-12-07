@@ -10,7 +10,8 @@ import { TaskRow, XpBar } from '../components/Pass'
 import { useBackend } from '../lib/useBackend'
 import { useNav } from '../lib/nav'
 import { CATEGORY_LABEL, placeById, type Category } from '../data/places'
-import { DISTRICTS, DISTRICT_GOAL, districtOf, districtPlaces, type District } from '../data/districts'
+import { activeDistricts, districtOf, districtPlaces, type District } from '../data/districts'
+import { DistrictMap } from '../components/DistrictMap'
 import { REWARDS, SEASON, TASKS, daysLeft, levelOf } from '../data/pass'
 import type { Stamp } from '../lib/backend'
 import { plural } from './Feed'
@@ -23,14 +24,16 @@ export function Profile() {
   const [editing, setEditing] = useState(false)
   const [name, setName] = useState(me.name)
   const [avaSheet, setAvaSheet] = useState(false)
-  const [district, setDistrict] = useState<District | null>(null)
   const stamps = b.stamps()
   const s = b.stats()
   const xp = b.xp()
   const lv = levelOf(xp)
   const next = REWARDS.find((r) => r.lvl > lv.lvl && r.free)
   const title = prefs.title ?? autoTitle(b.myReactions())
-  const byDistrict = (d: District) => stamps.filter((x) => districtOf(placeById(x.id)!).id === d.id)
+  const counts = new Map<string, number>()
+  stamps.forEach((x) => { const d = districtOf(placeById(x.id)!); counts.set(d.id, (counts.get(d.id) ?? 0) + 1) })
+  const dists = activeDistricts()
+  const own = dists.filter((d) => (counts.get(d.id) ?? 0) >= d.goal).length
   const openTasks = TASKS.filter((t) => t.of(s) < t.goal).slice(0, 2)
 
   return (
@@ -73,55 +76,45 @@ export function Profile() {
         </div>
         <div className="row between center-y">
           <span className="pass-sub">До конца сезона {daysLeft()} {plural(daysLeft(), 'день', 'дня', 'дней')}</span>
-          <span className="pass-link">Награды и задания <Icon n="chev" s={18} /></span>
+          <span className="pass-link">Награды и Мэтч+ <Icon n="chev" s={18} /></span>
         </div>
       </motion.button>
 
-      <section className="col gap-16">
-        <div className="row between baseline">
-          <h2 className="display-s">Паспорт района</h2>
-          <span className="muted">{s.stamps} {plural(s.stamps, 'штамп', 'штампа', 'штампов')} в {s.districts} из {DISTRICTS.length} районов</span>
-        </div>
-        {stamps.length > 0 && (
-          <div className="stamp-strip">
-            {[...stamps].reverse().slice(0, 4).map((x, i) => {
-              const p = placeById(x.id)!, d = districtOf(p)
-              return (
-                <motion.button key={x.id} className="strip-stamp" onClick={() => nav.push({ kind: 'place', id: p.id })}
-                  initial={{ scale: 0.6, opacity: 0, rotate: -20 }} animate={{ scale: 1, opacity: 1, rotate: [-9, 6, -4, 8][i] }} transition={{ type: 'spring', bounce: 0.5, delay: i * 0.06 }}>
-                  <StampMark name={p.name} ring={d.name} date={stampDate(x.at)} color={d.color} ink={d.ink} size="8.5rem" />
-                </motion.button>
-              )
-            })}
+      <section className="passport">
+        <div className="pp-head">
+          <span className="pp-kicker"><Icon n="nfc" s={18} /> NFC-штампы</span>
+          <h2 className="pp-title">Паспорт знатока города</h2>
+          <p className="pp-text">Приложите телефон к NFC-метке на входе, и в паспорт ляжет штамп района. Соберите районы Москвы и станьте в них своим.</p>
+          <div className="pp-stats">
+            <span><b>{s.stamps}</b> {plural(s.stamps, 'штамп', 'штампа', 'штампов')}</span>
+            <span><b>{s.districts}</b> из {dists.length} районов</span>
+            <span><b>{own}</b> {plural(own, 'свой район', 'своих района', 'своих районов')}</span>
           </div>
-        )}
-        <div className="district-grid">
-          {DISTRICTS.map((d) => {
-            const got = byDistrict(d).length, done = got >= DISTRICT_GOAL
+        </div>
+        <div className="stamp-strip">
+          {stamps.length ? [...stamps].reverse().slice(0, 5).map((x, i) => {
+            const p = placeById(x.id)!, d = districtOf(p)
             return (
-              <motion.button key={d.id} className={`district ${got ? 'on' : ''}`} style={{ ['--dc' as string]: d.color, ['--di' as string]: d.ink }}
-                onClick={() => setDistrict(d)} whileTap={{ scale: 0.97 }}>
-                <span className="d-name">{d.name}</span>
-                <b className="d-count">{Math.min(got, DISTRICT_GOAL)}<small>/{DISTRICT_GOAL}</small></b>
-                <span className="d-dots">{Array.from({ length: DISTRICT_GOAL }, (_, i) => <i key={i} className={i < got ? 'on' : ''} />)}</span>
-                {done && <span className="d-done">Свой {d.inName}</span>}
+              <motion.button key={x.id} className="strip-stamp" onClick={() => nav.push({ kind: 'place', id: p.id })}
+                initial={{ scale: 0.6, opacity: 0, rotate: -20 }} animate={{ scale: 1, opacity: 1, rotate: [-9, 6, -4, 8, -6][i] }} transition={{ type: 'spring', bounce: 0.5, delay: i * 0.06 }}>
+                <StampMark name={p.name} ring={d.name} date={stampDate(x.at)} color={d.color} ink={d.ink} size="8rem" />
               </motion.button>
             )
-          })}
-          <div className="district hint">
-            <Icon n="nfc" s={30} />
-            <span>Штамп ставится, когда вы приложили телефон к метке на входе или оплатили картой Альфы</span>
-          </div>
+          }) : Array.from({ length: 4 }, (_, i) => <span key={i} className="stamp-slot">{i === 0 ? 'Первый штамп ждёт' : ''}</span>)}
         </div>
+        <button className="pp-map" onClick={() => nav.push({ kind: 'districts' })}>
+          <DistrictMap counts={counts} labels={false} />
+          <span className="pp-map-cta"><Icon n="map" s={20} /> Карта районов Москвы <Icon n="chev" s={18} /></span>
+        </button>
       </section>
 
       <section className="col gap-16">
         <div className="row between baseline">
           <h2 className="display-s">Задания</h2>
-          <button className="link-btn" onClick={() => nav.push({ kind: 'pass' })}>Все задания</button>
+          
         </div>
         <div className="grid-2 gap-16">
-          {(openTasks.length ? openTasks : TASKS.slice(0, 2)).map((t) => <TaskRow key={t.id} t={t} s={s} onOpen={() => nav.push({ kind: 'pass' })} />)}
+          {[...openTasks, ...TASKS.filter((t) => !openTasks.includes(t))].slice(0, 4).map((t) => <TaskRow key={t.id} t={t} s={s} onOpen={t.placeId ? () => nav.push({ kind: 'place', id: t.placeId! }) : undefined} />)}
         </div>
       </section>
 
@@ -156,18 +149,17 @@ export function Profile() {
 
       <AnimatePresence>
         {avaSheet && <AvatarSheet key="ava" photo={b.avatar()} onSave={(u) => { b.setAvatar(u); nav.toast(u ? 'Фото обновлено' : 'Фото удалено') }} onClose={() => setAvaSheet(false)} />}
-        {district && <DistrictSheet key="d" d={district} mine={byDistrict(district)} onClose={() => setDistrict(null)} />}
       </AnimatePresence>
     </div>
   )
 }
 
-function DistrictSheet({ d, mine, onClose }: { d: District; mine: Stamp[]; onClose: () => void }) {
+export function DistrictSheet({ d, mine, onClose }: { d: District; mine: Stamp[]; onClose: () => void }) {
   const nav = useNav()
   const got = new Map(mine.map((x) => [x.id, x]))
   const list = districtPlaces(d.id)
   const places = [...list.filter((p) => got.has(p.id)), ...list.filter((p) => !got.has(p.id))].slice(0, 9)
-  const left = Math.max(0, DISTRICT_GOAL - mine.length)
+  const left = Math.max(0, d.goal - mine.length)
   return (
     <motion.div className="sheet-backdrop" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
       <motion.section className="sheet district-sheet" role="dialog" aria-label={d.name} onClick={(e) => e.stopPropagation()}

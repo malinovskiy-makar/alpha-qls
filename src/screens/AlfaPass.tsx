@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Icon } from '../components/Icon'
-import { RewardArt, TaskRow, XpBar } from '../components/Pass'
+import { RewardArt, XpBar } from '../components/Pass'
+import { AlfaMark } from '../components/Brand'
 import { useBackend } from '../lib/useBackend'
 import { useNav } from '../lib/nav'
-import { MAX_LEVEL, REWARDS, SEASON, TASKS, XP, daysLeft, levelOf, unlocked, type Reward } from '../data/pass'
+import { MAX_LEVEL, REWARDS, SEASON, XP, daysLeft, levelOf, unlocked, type Reward } from '../data/pass'
 import { celebrate, clearConfetti, sound } from '../lib/feedback'
 import { plural } from './Feed'
 
@@ -14,7 +15,6 @@ export function AlfaPass() {
   const nav = useNav()
   const me = b.me()
   const prefs = b.prefs()
-  const s = b.stats()
   const lv = levelOf(b.xp())
   const open = unlocked(lv.lvl, prefs.plus)
   const [plusSheet, setPlusSheet] = useState(false)
@@ -39,8 +39,9 @@ export function AlfaPass() {
 
   return (
     <div className="screen scroll pad pass-page">
-      <header className="row gap-16">
+      <header className="row gap-16 center-y">
         <button className="icon-btn" aria-label="Назад" onClick={nav.back}><Icon n="back" s={24} w={2.4} /></button>
+        <span className="alfa-badge" aria-hidden="true"><AlfaMark s={22} color="#fff" /></span>
         <div className="col gap-2">
           <h1 className="h1">Alfa Pass</h1>
           <span className="muted">{SEASON.full}, осталось {daysLeft()} {plural(daysLeft(), 'день', 'дня', 'дней')}</span>
@@ -61,19 +62,26 @@ export function AlfaPass() {
         </div>
       </section>
 
-      <motion.button className={`plus-card ${prefs.plus ? 'on' : ''}`} onClick={() => setPlusSheet(true)} whileTap={{ scale: 0.98 }}>
-        <div className="col gap-6 grow">
-          <b className="t-22">{prefs.plus ? 'Мэтч+ подключён' : 'Мэтч+ за 249 ₽ в месяц или кешбэком'}</b>
-          <span>{prefs.plus ? 'Опыт за походы с друзьями удваивается, награды справа открыты' : 'Вдвое больше опыта за походы с друзьями и награды справа'}</span>
+      <section className={`plus-sell ${prefs.plus ? 'on' : ''}`}>
+        <div className="row between center-y">
+          <span className="plus-logo">Мэтч<b>+</b></span>
+          <span className="plus-price">{prefs.plus ? 'Подключён' : '249 ₽ в месяц или кешбэком'}</span>
         </div>
-        <Icon n="chev" s={22} />
-      </motion.button>
-
-      <section className="col gap-16">
-        <h2 className="display-s">Задания</h2>
-        <div className="grid-2 gap-16">
-          {TASKS.map((t) => <TaskRow key={t.id} t={t} s={s} onOpen={t.placeId ? () => nav.push({ kind: 'place', id: t.placeId! }) : undefined} />)}
+        <b className="plus-head">Подарки у партнёров Альфы на каждом уровне</b>
+        <div className="plus-gifts">
+          {REWARDS.filter((r) => r.plus?.kind === 'gift').slice(0, 4).map((r) => (
+            <span key={r.lvl} className="plus-gift"><RewardArt r={r.plus!} me={me} /><span>{r.plus!.title}</span></span>
+          ))}
         </div>
+        <div className="plus-points">
+          <span><b>×2</b> опыта за походы с друзьями</span>
+          <span><b>10%</b> кешбэк в выходные у партнёров</span>
+          <span><b>{REWARDS.filter((r) => r.plus).length}</b> наград вместо {REWARDS.filter((r) => r.free).length}</span>
+        </div>
+        {prefs.plus
+          ? <button className="btn ghost-light" onClick={() => setPlusSheet(true)}><Icon n="check" s={20} w={2.6} /> Мэтч+ подключён</button>
+          : <button className="btn white" onClick={() => setPlusSheet(true)}>Попробовать месяц бесплатно</button>}
+        <span className="plus-note">Лента, мэтчи и планы бесплатны и без подписки</span>
       </section>
 
       <section className="col gap-16">
@@ -109,6 +117,7 @@ export function AlfaPass() {
         </div>
       </section>
 
+
       <AnimatePresence>
         {plusSheet && (
           <motion.div className="sheet-backdrop" onClick={() => setPlusSheet(false)} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
@@ -118,8 +127,9 @@ export function AlfaPass() {
               <h2 className="h2">Мэтч+</h2>
               <div className="plus-list">
                 <span><Icon n="check" s={20} w={2.6} />Вдвое больше опыта за походы с друзьями</span>
-                <span><Icon n="check" s={20} w={2.6} />Награды правой дорожки: салют, золотая рамка, закрытое событие Альфы</span>
-                <span><Icon n="check" s={20} w={2.6} />Предложения партнёров на день раньше</span>
+                <span><Icon n="check" s={20} w={2.6} />Подарки у партнёров: кофе, закуска на компанию, час караоке, прокат коньков</span>
+                <span><Icon n="check" s={20} w={2.6} />Кешбэк ×2 у партнёра сезона и 10% в выходные</span>
+                <span><Icon n="check" s={20} w={2.6} />Билеты на события партнёров на день раньше</span>
               </div>
               <span className="muted">249 ₽ в месяц или кешбэком Альфы. Лента, мэтчи и планы бесплатны и без подписки</span>
               {prefs.plus ? (

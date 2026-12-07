@@ -10,6 +10,7 @@ export type Route =
   | { kind: 'groupResult'; id: string }
   | { kind: 'pass' }
   | { kind: 'season' }
+  | { kind: 'districts' }
 
 export type Nav = {
   tab: Tab

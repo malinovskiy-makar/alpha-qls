@@ -1,12 +1,14 @@
-import { motion } from 'motion/react'
+import { useEffect, useRef, useState } from 'react'
+import { animate, motion, useInView } from 'motion/react'
+import { DistrictMap } from '../components/DistrictMap'
+import { celebrate, clearConfetti } from '../lib/feedback'
 import { Icon } from '../components/Icon'
 import { Avatar } from '../components/Avatar'
 import { StampMark, stampDate } from '../components/StampMark'
 import { useBackend } from '../lib/useBackend'
 import { useNav } from '../lib/nav'
 import { CATEGORY_LABEL, kmFromHilton, placeById, type Category } from '../data/places'
-import { CAT_COLOR } from '../lib/mapIcons'
-import { DISTRICTS, districtOf } from '../data/districts'
+import { activeDistricts, districtOf } from '../data/districts'
 import { SEASON, daysLeft, levelOf } from '../data/pass'
 import { plural } from './Feed'
 
@@ -34,7 +36,7 @@ export function Season() {
   const buddy = [...buddies.values()].sort((a, z) => z.n - a.n)[0]
 
   const far = [...wants].sort((a, z) => kmFromHilton(z.ll) - kmFromHilton(a.ll))[0]
-  const distCount = DISTRICTS.map((d) => ({ d, n: stamps.filter((x) => districtOf(placeById(x.id)!).id === d.id).length })).filter((x) => x.n)
+  const distCount = activeDistricts().map((d) => ({ d, n: stamps.filter((x) => districtOf(placeById(x.id)!).id === d.id).length })).filter((x) => x.n)
 
   const share = async () => {
     const text = `Моя зима в Альфа Мэтче: ${s.stamps} ${plural(s.stamps, 'штамп', 'штампа', 'штампов')}, ${s.districts} ${plural(s.districts, 'район', 'района', 'районов')}, ${s.matches} ${plural(s.matches, 'мэтч', 'мэтча', 'мэтчей')}. Уровень ${lv.lvl} в Alfa Pass`
@@ -44,16 +46,16 @@ export function Season() {
     } catch { /* человек закрыл окно */ }
   }
 
-  const tiles = [
-    { n: s.stamps, w: plural(s.stamps, 'штамп', 'штампа', 'штампов'), bg: 'var(--pink)', fg: '#4A1410', rot: -2 },
-    { n: s.districts, w: plural(s.districts, 'район', 'района', 'районов'), bg: 'var(--lime)', fg: '#1F2A05', rot: 1.5 },
-    { n: s.matches, w: plural(s.matches, 'мэтч', 'мэтча', 'мэтчей'), bg: 'var(--mint)', fg: '#0C3320', rot: -1 },
-    { n: s.wants, w: '«хочу»', bg: 'var(--lilac)', fg: '#2A1446', rot: 2 },
-  ]
+
+  const nopes = Object.values(r).filter((v) => v === 'nope').length
+  const counts = new Map<string, number>()
+  stamps.forEach((x) => { const d = districtOf(placeById(x.id)!); counts.set(d.id, (counts.get(d.id) ?? 0) + 1) })
+  const topCat = catList[0]?.[0]
+  useEffect(() => { const t = setTimeout(() => celebrate(0.5, 0.25), 350); return () => { clearTimeout(t); clearConfetti() } }, [])
 
   return (
-    <div className="screen scroll pad season-page">
-      <header className="row gap-16">
+    <div className="screen scroll pad season-page wrapped">
+      <header className="row gap-16 center-y">
         <button className="icon-btn" aria-label="Назад" onClick={nav.back}><Icon n="back" s={24} w={2.4} /></button>
         <div className="col gap-2 grow">
           <span className="caps muted">Итоги сезона</span>
@@ -62,74 +64,68 @@ export function Season() {
         <button className="icon-btn" aria-label="Поделиться" onClick={share}><Icon n="share" s={22} /></button>
       </header>
 
-      <section className="season-poster">
+      <Story bg="var(--red)" fg="#fff" i={0}>
         <div className="row gap-16 center-y">
-          <Avatar u={me} size={72} />
-          <div className="col gap-2">
-            <b className="t-22">{me.name === 'Вы' ? 'Ваша зима' : `Зима ${me.name}`}</b>
-            <span className="muted">Уровень {lv.lvl} в Alfa Pass, до конца сезона {daysLeft()} {plural(daysLeft(), 'день', 'дня', 'дней')}</span>
-          </div>
+          <Avatar u={me} size={84} ring="#fff" />
+          <span className="w-chip">Уровень {lv.lvl} в Alfa Pass</span>
         </div>
-        <div className="season-tiles">
-          {tiles.map((t, i) => (
-            <motion.div key={i} className="season-tile" style={{ background: t.bg, color: t.fg }}
-              initial={{ y: 30, opacity: 0, rotate: 0 }} animate={{ y: 0, opacity: 1, rotate: t.rot }} transition={{ type: 'spring', bounce: 0.45, delay: 0.08 * i }}>
-              <b>{t.n}</b><span>{t.w}</span>
-            </motion.div>
-          ))}
-        </div>
-      </section>
+        <h2 className="w-huge">{me.name === 'Вы' ? 'Твоя зима' : `Зима: ${me.name}`}<br />в Альфа Мэтче</h2>
+        <span className="w-sub">До конца сезона {daysLeft()} {plural(daysLeft(), 'день', 'дня', 'дней')}. Листай вниз</span>
+      </Story>
 
-      {catList.length > 0 && (
-        <section className="card-block">
-          <h2 className="h2">Ваш вкус этой зимой</h2>
-          <div className="taste-bars">
-            {catList.map(([c, n], i) => (
+      <Story bg="#FFD43B" fg="#1E1A02" i={1}>
+        <span className="w-kicker">Свайпы</span>
+        <b className="w-num"><Count to={s.wants} /></b>
+        <span className="w-big">раз «хочу»</span>
+        <span className="w-sub">и {nopes} раз «не моё». Лента запомнила твой вкус</span>
+      </Story>
+
+      <Story bg="#3CDC84" fg="#062814" i={2}>
+        <span className="w-kicker">Мэтчи</span>
+        <b className="w-num"><Count to={s.matches} /></b>
+        <span className="w-big">{plural(s.matches, 'совпадение', 'совпадения', 'совпадений')} с друзьями</span>
+        {buddy ? (
+          <div className="row gap-14 center-y w-row">
+            <Avatar u={buddy.f} size={64} ring="#062814" />
+            <span className="w-sub"><b>{buddy.f.name}</b>: чаще всех хотели в одни места, {buddy.n} {plural(buddy.n, 'раз', 'раза', 'раз')}</span>
+          </div>
+        ) : <span className="w-sub">Свайпай ленту, и здесь появится тот, с кем у тебя общий вкус</span>}
+      </Story>
+
+      {topCat && (
+        <Story bg="#B57BFF" fg="#1A0636" i={3}>
+          <span className="w-kicker">Твой вкус</span>
+          <b className="w-big xl">{CATEGORY_LABEL[topCat]}</b>
+          <div className="taste-bars w-bars">
+            {catList.map(([c, n], k) => (
               <div key={c} className="taste-row">
                 <span>{CATEGORY_LABEL[c]}</span>
-                <div className="taste-track"><motion.i style={{ background: CAT_COLOR[c] }} initial={{ width: 0 }} animate={{ width: `${(n / catMax) * 100}%` }} transition={{ duration: 0.9, delay: 0.2 + i * 0.08, ease: [0.2, 0.7, 0.2, 1] }} /></div>
+                <div className="taste-track"><motion.i style={{ background: k ? 'rgba(26,6,54,.55)' : '#1A0636' }} initial={{ width: 0 }} whileInView={{ width: `${(n / catMax) * 100}%` }} viewport={{ once: true }} transition={{ duration: 0.9, delay: 0.1 + k * 0.08, ease: [0.2, 0.7, 0.2, 1] }} /></div>
               </div>
             ))}
           </div>
-        </section>
+          {far && <button className="w-sub left" onClick={() => nav.push({ kind: 'place', id: far.id })}>Самое смелое «хочу»: <b>{far.name}</b></button>}
+        </Story>
       )}
 
-      <div className="grid-2 gap-16">
-        <section className="card-block">
-          <span className="caps muted">Чаще всего совпадали</span>
-          {buddy ? (
-            <div className="row gap-14 center-y">
-              <Avatar u={buddy.f} size={56} />
-              <div className="col gap-2"><b className="t-22">{buddy.f.name}</b><span className="muted">{buddy.n} {plural(buddy.n, 'общий выбор', 'общих выбора', 'общих выборов')}</span></div>
-            </div>
-          ) : <span className="muted">Свайпайте ленту, и здесь появится тот, с кем у вас общий вкус</span>}
-        </section>
-        <section className="card-block">
-          <span className="caps muted">Самое смелое «хочу»</span>
-          {far ? (
-            <button className="col gap-2 left" onClick={() => nav.push({ kind: 'place', id: far.id })}>
-              <b className="t-22 ellipsis">{far.name}</b>
-              <span className="muted">{kmFromHilton(far.ll).toFixed(1).replace('.', ',')} км, самое далёкое</span>
-            </button>
-          ) : <span className="muted">Пока нет ни одного «хочу»</span>}
-        </section>
-      </div>
-
-      {stamps.length > 0 && (
-        <section className="card-block">
-          <div className="row between baseline">
-            <h2 className="h2">Штампы сезона</h2>
-            <span className="muted">{distCount.map((x) => `${x.d.name} ${x.n}`).join(', ')}</span>
-          </div>
+      <Story bg="#F7F7F9" fg="#121213" i={4}>
+        <span className="w-kicker red">Паспорт знатока города</span>
+        <div className="row gap-24 wrap">
+          <div className="col"><b className="w-num s"><Count to={s.stamps} /></b><span className="w-big">{plural(s.stamps, 'штамп', 'штампа', 'штампов')}</span></div>
+          <div className="col"><b className="w-num s"><Count to={s.districts} /></b><span className="w-big">{plural(s.districts, 'район', 'района', 'районов')}</span></div>
+        </div>
+        {stamps.length > 0 && (
           <div className="season-stamps">
-            {stamps.map((x, i) => {
+            {stamps.slice(-6).map((x, k) => {
               const p = placeById(x.id)!, d = districtOf(p)
-              return <StampMark key={x.id} name={p.name} ring={d.name} date={stampDate(x.at)} color={d.color} ink={d.ink} size="7.5rem" rot={[-8, 5, -3, 9, -6][i % 5]} />
+              return <StampMark key={x.id} name={p.name} ring={d.name} date={stampDate(x.at)} color={d.color} ink={d.ink} size="7rem" rot={[-8, 5, -3, 9, -6, 4][k % 6]} />
             })}
           </div>
-        </section>
-      )}
+        )}
+        {distCount.length > 0 && <div className="w-map"><DistrictMap counts={counts} labels={false} /></div>}
+      </Story>
 
+      <button className="btn red w-share" onClick={share}><Icon n="share" s={22} /> Поделиться итогами</button>
       <section className="year-card">
         <Icon n="cal" s={26} />
         <div className="col gap-2">
@@ -139,4 +135,28 @@ export function Season() {
       </section>
     </div>
   )
+}
+
+/** Карточка итогов: яркий фон, выезжает при прокрутке */
+function Story({ bg, fg, i, children }: { bg: string; fg: string; i: number; children: React.ReactNode }) {
+  return (
+    <motion.section className="w-story" style={{ background: bg, color: fg }}
+      initial={{ y: 60, opacity: 0, scale: 0.96 }} whileInView={{ y: 0, opacity: 1, scale: 1 }} viewport={{ once: true, amount: 0.25 }}
+      transition={{ type: 'spring', bounce: 0.35, visualDuration: 0.6, delay: i === 0 ? 0.05 : 0 }}>
+      {children}
+    </motion.section>
+  )
+}
+
+/** Число набегает от нуля, когда карточка появилась */
+function Count({ to }: { to: number }) {
+  const ref = useRef<HTMLSpanElement>(null)
+  const inView = useInView(ref, { once: true })
+  const [v, setV] = useState(0)
+  useEffect(() => {
+    if (!inView) return
+    const c = animate(0, to, { duration: Math.min(1.6, 0.5 + to / 40), ease: [0.2, 0.7, 0.2, 1], onUpdate: (x) => setV(Math.round(x)) })
+    return () => c.stop()
+  }, [inView, to])
+  return <span ref={ref}>{v}</span>
 }

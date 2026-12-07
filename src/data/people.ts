@@ -12,15 +12,17 @@ export type Friend = {
   area: string
   /** Любимые категории: в них друг лайкает чаще */
   likes: Category[]
+  /** Аватарка (рисованная, public/avatars) */
+  photo?: string
 }
 
 export const DEMO_FRIENDS: Friend[] = [
-  { id: 'anya', name: 'Аня', color: '#FF8A3D', since: 'с ноября', area: 'Басманный', likes: ['active', 'coffee', 'banya'] },
-  { id: 'yan', name: 'Ян', color: '#3DA9FF', since: 'с октября', area: 'Красносельский', likes: ['bar', 'active', 'show'] },
-  { id: 'ksyusha', name: 'Ксюша', color: '#B57BFF', since: 'с сентября', area: 'Мещанский', likes: ['culture', 'coffee', 'workshop'] },
-  { id: 'vera', name: 'Вера', color: '#2FD39A', since: 'с ноября', area: 'Таганский', likes: ['banya', 'karaoke', 'walk'] },
-  { id: 'gosha', name: 'Гоша', color: '#FFCF99', since: 'с декабря', area: 'Тверской', likes: ['food', 'bar', 'karaoke'] },
-  { id: 'sasha', name: 'Саша', color: '#9EDFFF', since: 'с октября', area: 'Хамовники', likes: ['show', 'culture', 'walk'] },
+  { id: 'anya', photo: 'avatars/anya.svg', name: 'Аня', color: '#FF8A3D', since: 'с ноября', area: 'Басманный', likes: ['active', 'coffee', 'banya'] },
+  { id: 'yan', photo: 'avatars/yan.svg', name: 'Ян', color: '#3DA9FF', since: 'с октября', area: 'Красносельский', likes: ['bar', 'active', 'show'] },
+  { id: 'ksyusha', photo: 'avatars/ksyusha.svg', name: 'Ксюша', color: '#B57BFF', since: 'с сентября', area: 'Мещанский', likes: ['culture', 'coffee', 'workshop'] },
+  { id: 'vera', photo: 'avatars/vera.svg', name: 'Вера', color: '#2FD39A', since: 'с ноября', area: 'Таганский', likes: ['banya', 'karaoke', 'walk'] },
+  { id: 'gosha', photo: 'avatars/gosha.svg', name: 'Гоша', color: '#FFCF99', since: 'с декабря', area: 'Тверской', likes: ['food', 'bar', 'karaoke'] },
+  { id: 'sasha', photo: 'avatars/sasha.svg', name: 'Саша', color: '#9EDFFF', since: 'с октября', area: 'Хамовники', likes: ['show', 'culture', 'walk'] },
 ]
 
 export type Company = {

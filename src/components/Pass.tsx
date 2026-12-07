@@ -1,6 +1,7 @@
 import { motion } from 'motion/react'
 import { Icon } from './Icon'
 import { Avatar } from './Avatar'
+import { AlfaMark } from './Brand'
 import { TASK_KIND, type Reward, type Stats, type Task } from '../data/pass'
 
 /** Полоса опыта уровня. from — откуда анимировать (доля 0…1) */
@@ -38,10 +39,11 @@ export function RewardArt({ r, me }: { r: Reward; me: { name: string; color: str
     case 'sound': return <span className="r-art wave">{[5, 11, 17, 9, 14, 6, 12].map((h, i) => <i key={i} style={{ height: `${h / 16}rem`, animationDelay: `${i * 0.09}s` }} />)}</span>
     case 'cashback': return <span className="r-art cash"><b>{r.title.includes('×2') ? '×2' : '+1%'}</b></span>
     case 'event': return <span className="r-art ticket"><b>+1</b></span>
+    case 'gift': return <span className="r-art gift"><AlfaMark s={11} color="#EF3124" /><b>{r.art}</b></span>
     case 'effect': return <span className="r-art fx">{Array.from({ length: 7 }, (_, i) => <i key={i} style={{ ['--a' as string]: `${i * 51}deg`, animationDelay: `${i * 0.12}s` }} />)}</span>
     default:
       if (r.title.includes('голос')) return <span className="r-art gold"><b>ДА</b></span>
       if (r.title.includes('Карта')) return <span className="r-art card"><i /></span>
-      return <span className="r-art perk"><b>{r.title.includes('опыт') ? '×2' : '−1 д'}</b></span>
+      return <span className="r-art perk"><b>{r.title.includes('опыт') ? '×2' : r.title.includes('раньше') ? '−1 д' : '★'}</b></span>
   }
 }

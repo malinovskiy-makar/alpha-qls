@@ -1,6 +1,7 @@
-// Паспорт района: места разбиты на районы Москвы по ближайшему метро.
-// Это не административные границы, а понятные гостю части города вокруг Hilton.
-import { PLACES, type Place } from './places'
+// Паспорт знатока города: настоящие районы Москвы. Границы собраны из офлайн-тайлов карты
+// (OpenStreetMap, admin_level 8, scripts в истории треда), упрощены; места относим к району по точке.
+import { PLACES, shown, type Place } from './places'
+import RAW from './raions.json'
 
 export type District = {
   id: string
@@ -9,44 +10,67 @@ export type District = {
   inName: string
   color: string
   ink: string
-  metros: string[]
+  /** Сколько штампов нужно, чтобы район стал «своим» */
+  goal: number
+  ring: [number, number][]
+  c: [number, number]
 }
 
-export const DISTRICTS: District[] = [
-  { id: 'krasnoselsky', name: 'Красносельский', inName: 'в Красносельском', color: 'var(--pink)', ink: '#4A1410', metros: ['Комсомольская', 'Красносельская', 'Красные Ворота'] },
-  { id: 'basmanny', name: 'Басманный', inName: 'в Басманном', color: 'var(--peach)', ink: '#3A2208', metros: ['Бауманская', 'Курская', 'Чкаловская', 'Лефортово', 'Римская', 'Электрозаводская'] },
-  { id: 'chistye', name: 'Чистые пруды и Сретенка', inName: 'на Чистых прудах', color: 'var(--mint)', ink: '#0C3320', metros: ['Чистые пруды', 'Тургеневская', 'Сретенский бульвар', 'Сухаревская', 'Трубная', 'Цветной бульвар'] },
-  { id: 'kitay', name: 'Китай-город', inName: 'в Китай-городе', color: 'var(--lilac)', ink: '#2A1446', metros: ['Китай-город', 'Лубянка', 'Кузнецкий Мост', 'Театральная', 'Площадь Революции', 'Охотный ряд'] },
-  { id: 'tverskoy', name: 'Тверской и Арбат', inName: 'на Тверской', color: 'var(--sky)', ink: '#0B1F35', metros: ['Тверская', 'Пушкинская', 'Чеховская', 'Маяковская', 'Арбатская', 'Кропоткинская', 'Новослободская', 'Библиотека имени Ленина', 'Баррикадная', 'Белорусская'] },
-  { id: 'zamoskvorechye', name: 'Замоскворечье', inName: 'в Замоскворечье', color: 'var(--lime)', ink: '#1F2A05', metros: ['Октябрьская', 'Полянка', 'Таганская', 'Марксистская', 'Новокузнецкая', 'Третьяковская', 'Парк культуры'] },
-  { id: 'north', name: 'Сокольники и ВДНХ', inName: 'в Сокольниках', color: '#F2F3F5', ink: '#121213', metros: ['Сокольники', 'ВДНХ', 'Проспект Мира', 'Дмитровская', 'Марьина Роща', 'Рижская', 'Алексеевская'] },
+const RAIONS = RAW as { name: string; c: [number, number]; ring: [number, number][] }[]
+
+// Предложный падеж для центральных районов; для остальных — «в районе …»
+const IN: Record<string, string> = {
+  'Арбат': 'на Арбате', 'Хамовники': 'в Хамовниках', 'Замоскворечье': 'в Замоскворечье', 'Якиманка': 'на Якиманке', 'Сокольники': 'в Сокольниках',
+  'Лефортово': 'в Лефортове', 'Измайлово': 'в Измайлове', 'Перово': 'в Перове', 'Марьина Роща': 'в Марьиной Роще', 'Текстильщики': 'в Текстильщиках',
+  'Кузьминки': 'в Кузьминках', 'Печатники': 'в Печатниках', 'Раменки': 'в Раменках', 'Сокол': 'на Соколе', 'Дорогомилово': 'в Дорогомилове',
+}
+const inName = (n: string) => IN[n] ?? (/(ский|ской|ный|цкий)$/.test(n) ? 'в ' + n.replace(/ий$|ой$/, 'ом').replace(/ный$/, 'ном') : `в районе ${n}`)
+
+const PALETTE: [string, string][] = [
+  ['var(--pink)', '#4A1410'], ['var(--peach)', '#3A2208'], ['var(--mint)', '#0C3320'], ['var(--lilac)', '#2A1446'],
+  ['var(--sky)', '#0B1F35'], ['var(--lime)', '#1F2A05'], ['#F2F3F5', '#121213'],
 ]
 
-const BY_METRO = new Map(DISTRICTS.flatMap((d) => d.metros.map((m) => [m, d] as const)))
-// Центр района — среднее по его местам; места без известного метро относим к ближайшему центру
-const known = PLACES.filter((p) => BY_METRO.has(p.metro))
-const CENTER = new Map(DISTRICTS.map((d) => {
-  const ps = known.filter((p) => BY_METRO.get(p.metro) === d)
-  const n = ps.length || 1
-  return [d.id, [ps.reduce((s, p) => s + p.ll[0], 0) / n, ps.reduce((s, p) => s + p.ll[1], 0) / n]] as const
+function inside(pt: [number, number], ring: [number, number][]) {
+  let ok = false
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i], [xj, yj] = ring[j]
+    if ((yi > pt[1]) !== (yj > pt[1]) && pt[0] < ((xj - xi) * (pt[1] - yi)) / (yj - yi) + xi) ok = !ok
+  }
+  return ok
+}
+
+const ALL: District[] = RAIONS.map((r, i) => ({
+  id: r.name, name: r.name, inName: inName(r.name), color: PALETTE[i % PALETTE.length][0], ink: PALETTE[i % PALETTE.length][1], goal: 3, ring: r.ring, c: r.c,
 }))
 
+const cache = new Map<string, District>()
 export function districtOf(p: Place): District {
-  const d = BY_METRO.get(p.metro)
-  if (d) return d
-  let best = DISTRICTS[0], bd = Infinity
-  for (const x of DISTRICTS) {
-    const c = CENTER.get(x.id)!
-    const dd = (c[0] - p.ll[0]) ** 2 + ((c[1] - p.ll[1]) * 1.8) ** 2
-    if (dd < bd) { bd = dd; best = x }
+  const hit = cache.get(p.id)
+  if (hit) return hit
+  let d = ALL.find((x) => inside(p.ll, x.ring))
+  if (!d) { // место за пределами района из тайлов: берём ближайший центр
+    let bd = Infinity
+    for (const x of ALL) { const dd = (x.c[0] - p.ll[0]) ** 2 + ((x.c[1] - p.ll[1]) * 1.8) ** 2; if (dd < bd) { bd = dd; d = x } }
   }
-  return best
+  cache.set(p.id, d!)
+  return d!
+}
+
+/** Все районы карты (для полноэкранной карты паспорта) */
+export const ALL_DISTRICTS = ALL
+
+/** Районы, где есть места приложения; цель района — не больше числа мест в нём */
+export function activeDistricts(): District[] {
+  const n = new Map<string, number>()
+  for (const p of PLACES) if (shown(p)) { const d = districtOf(p); n.set(d.id, (n.get(d.id) ?? 0) + 1) }
+  return ALL.filter((d) => n.has(d.id)).map((d) => { d.goal = Math.min(3, n.get(d.id)!); return d }).sort((a, z) => n.get(z.id)! - n.get(a.id)!)
 }
 
 /** Места района, в которых можно получить штамп: партнёры и площадки событий первыми */
 export function districtPlaces(id: string): Place[] {
-  return PLACES.filter((p) => districtOf(p).id === id).sort((a, z) => Number(!!z.partner) - Number(!!a.partner) || Number(!!z.big) - Number(!!a.big))
+  return PLACES.filter((p) => shown(p) && districtOf(p).id === id).sort((a, z) => Number(!!z.partner) - Number(!!a.partner) || Number(!!z.big) - Number(!!a.big))
 }
 
-/** Сколько штампов нужно, чтобы район считался «своим» */
-export const DISTRICT_GOAL = 5
+/** Сколько штампов обычно нужно, чтобы район считался «своим» (у маленьких районов меньше) */
+export const DISTRICT_GOAL = 3
