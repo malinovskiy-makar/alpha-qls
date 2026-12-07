@@ -143,23 +143,27 @@ export function StampScreen({ id, how, onClose, onPassport }: { id: string; how:
       </div>
 
       <motion.div className="ss-text" initial={{ opacity: 0, y: 24 }} animate={landed ? { opacity: 1, y: 0 } : {}} transition={{ duration: 0.45 }}>
-        <span className="ss-caps">{res.fresh ? 'Штамп получен' : 'Этот штамп уже у вас'}</span>
+        <span className="ss-caps">{final ? (res.fresh ? 'Штамп получен' : `Получен ${stampDate(res.stamp.at)}`) : res.fresh ? 'Штамп получен' : 'Этот штамп уже у вас'}</span>
         <b className="ss-title">{final ? 'Финал Cup Moscow 2026' : p.name}</b>
-        <span className="ss-sub">{final ? 'Уже лежит в вашем паспорте знатока города' : `${d.name}: ${Math.min(inDistrict, d.goal)} из ${d.goal}${inDistrict >= d.goal ? `, вы свой ${d.inName}` : ` до титула «Свой ${d.inName}»`}`}</span>
+        <span className="ss-sub">{final ? 'Вы были на защите команды QLS. Альфа Мэтч на финале Changellenge >> Cup Moscow 2026' : `${d.name}: ${Math.min(inDistrict, d.goal)} из ${d.goal}${inDistrict >= d.goal ? `, вы свой ${d.inName}` : ` до титула «Свой ${d.inName}»`}`}</span>
       </motion.div>
 
-      <motion.div className="ss-pass" initial={{ opacity: 0, y: 24 }} animate={landed ? { opacity: 1, y: 0 } : {}} transition={{ duration: 0.45, delay: 0.15 }}>
-        <div className="row between">
-          <b>{lvUp ? `Новый уровень ${after.lvl}!` : `Уровень ${after.lvl}`}</b>
-          {res.gained > 0 && <b className="ss-gain">+{res.gained} опыта</b>}
-        </div>
-        <XpBar pct={after.pct} from={lvUp ? 0 : before.pct} light />
-        <span className="ss-note">{s.stamps} {plural(s.stamps, 'штамп', 'штампа', 'штампов')} в паспорте, {s.districts} {plural(s.districts, 'район', 'района', 'районов')}</span>
-      </motion.div>
+      {!final && (
+        <motion.div className="ss-pass" initial={{ opacity: 0, y: 24 }} animate={landed ? { opacity: 1, y: 0 } : {}} transition={{ duration: 0.45, delay: 0.15 }}>
+          <div className="row between">
+            <b>{lvUp ? `Новый уровень ${after.lvl}!` : `Уровень ${after.lvl}`}</b>
+            {res.gained > 0 && <b className="ss-gain">+{res.gained} опыта</b>}
+          </div>
+          <XpBar pct={after.pct} from={lvUp ? 0 : before.pct} light />
+          <span className="ss-note">{s.stamps} {plural(s.stamps, 'штамп', 'штампа', 'штампов')} в паспорте, {s.districts} {plural(s.districts, 'район', 'района', 'районов')}</span>
+        </motion.div>
+      )}
 
       <motion.div className="ss-actions" initial={{ opacity: 0 }} animate={landed ? { opacity: 1 } : {}} transition={{ delay: 0.3 }}>
-        <button className="ss-btn ghost" onClick={onClose}>Готово</button>
-        <button className="ss-btn light" onClick={onPassport}>Открыть паспорт</button>
+        {res.fresh || !final ? <>
+          <button className="ss-btn ghost" onClick={onClose}>Готово</button>
+          <button className="ss-btn light" onClick={onPassport}>Открыть паспорт</button>
+        </> : <button className="ss-btn light" onClick={onClose}>Закрыть</button>}
       </motion.div>
     </motion.div>
   )

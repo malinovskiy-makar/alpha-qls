@@ -9,7 +9,7 @@ import { TaskRow, XpBar } from '../components/Pass'
 import { useBackend } from '../lib/useBackend'
 import { useNav } from '../lib/nav'
 import { setZoomFrom } from '../lib/zoom'
-import { CATEGORY_LABEL, placeById, type Category } from '../data/places'
+import { CATEGORY_LABEL, FINAL_STAMP, placeById, type Category } from '../data/places'
 import { activeDistricts, districtOf } from '../data/districts'
 import { DistrictMap } from '../components/DistrictMap'
 import { REWARDS, SEASON, TASKS, daysLeft, levelOf } from '../data/pass'
@@ -93,7 +93,7 @@ export function Profile() {
           {stamps.length ? [...stamps].reverse().slice(0, 5).map((x, i) => {
             const p = placeById(x.id)!
             return (
-              <motion.button key={x.id} className="strip-stamp" onClick={() => nav.push({ kind: 'place', id: p.id })}
+              <motion.button key={x.id} className="strip-stamp" onClick={() => (p.id === FINAL_STAMP.id ? nav.openStamp(p.id, 'nfc') : nav.push({ kind: 'place', id: p.id }))}
                 initial={{ scale: 0.6, opacity: 0, rotate: -20 }} animate={{ scale: 1, opacity: 1, rotate: [-9, 6, -4, 8, -6][i] }} transition={{ type: 'spring', bounce: 0.5, delay: i * 0.06 }}>
                 <StampMark {...stampLook(p)} date={stampDate(x.at)} size="8rem" />
               </motion.button>
