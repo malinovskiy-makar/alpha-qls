@@ -1,6 +1,20 @@
 # Для хостинга на Apache (Timeweb и т.п.). На Netlify этот файл ни на что не влияет.
 Options -Indexes
 DirectoryIndex index.html
+# Всё ведём на основной адрес https://alpha-match.ru, параметры (?stamp=...) сохраняются.
+# Выкладывать только после того, как на alpha-match.ru выпущен сертификат Let's Encrypt.
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  # Любой другой адрес (cg130684.tw1.ru, www) -> основной домен
+  RewriteCond %{REQUEST_URI} !^/\.well-known/
+  RewriteCond %{HTTP_HOST} !^alpha-match\.ru$ [NC]
+  RewriteRule ^ https://alpha-match.ru%{REQUEST_URI} [R=301,L]
+  # http -> https (X-HTTPS ставит фронтенд Timeweb)
+  RewriteCond %{REQUEST_URI} !^/\.well-known/
+  RewriteCond %{HTTP:X-HTTPS} !1
+  RewriteCond %{HTTPS} !=on
+  RewriteRule ^ https://alpha-match.ru%{REQUEST_URI} [R=301,L]
+</IfModule>
 <IfModule mod_headers.c>
   <FilesMatch "^(index\.html)?$">
     Header set Cache-Control "no-cache"
