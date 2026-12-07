@@ -2,6 +2,7 @@
 // Перенесено из screens_10_12/kit/data.js. Фото лежат в public/photos/<slug>/NN.jpg (в git не попадают).
 
 import EXTRA from './places.extra.json'
+import ABOUT from './about.json'
 import { hasPhoto, photosIn } from './media'
 
 export type Category = 'food' | 'bar' | 'coffee' | 'active' | 'culture' | 'show' | 'music' | 'market' | 'banya' | 'walk' | 'workshop' | 'karaoke' | 'other'
@@ -172,3 +173,6 @@ export function priceInfo(p: Place): PriceInfo {
   const what = p.category === 'show' || p.event ? 'Билеты' : p.category === 'culture' ? 'Билет' : 'Вход'
   return { kind: 'ticket', text: `${what} от ${n} ₽` }
 }
+
+// Подробные описания мест (2–3 предложения): заменяют короткие из базы
+for (const p of PLACES) { const a = (ABOUT as Record<string, string>)[p.id]; if (a) p.about = a }
