@@ -1,3 +1,4 @@
+import { FINAL_STAMP, placeById } from './data/places'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion, useDragControls } from 'motion/react'
 import { TabBar } from './components/TabBar'
@@ -41,7 +42,9 @@ export default function App() {
   useEffect(() => {
     const q = new URLSearchParams(location.search)
     const st = q.get('stamp'), inv = q.get('invite')
-    if (st) setStamp({ id: st, how: q.get('how') === 'card' ? 'card' : 'nfc', n: Date.now() })
+    // Метки и QR снаружи ведут только на штамп финала: любую неизвестную или искажённую ссылку тоже открываем как его
+    const sid = st ? st.trim().toLowerCase().replace(/[^a-z0-9_]/g, '') : ''
+    if (st) setStamp({ id: placeById(sid) ? sid : FINAL_STAMP.id, how: q.get('how') === 'card' ? 'card' : 'nfc', n: Date.now() })
     if (inv) setToast('Приглашение принято. Свайпайте, и общие «хочу» станут мэтчами')
     if (st || inv) {
       q.delete('stamp'); q.delete('how'); q.delete('invite')
