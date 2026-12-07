@@ -57,7 +57,7 @@ export function FriendProfile({ id }: { id: string }) {
           ))}
         </div>
       ) : (
-        <div className="note-card"><Icon n="spark" s={20} /> Совпадений пока нет. Свайпайте ленту: как только вы оба захотите в одно место, оно появится здесь.</div>
+        <div className="note-card"><Icon n="spark" s={20} /> Совпадений пока нет</div>
       )}
 
       <div className="grid-2">

@@ -4,7 +4,7 @@ import { DistrictMap } from '../components/DistrictMap'
 import { celebrate, clearConfetti } from '../lib/feedback'
 import { Icon } from '../components/Icon'
 import { Avatar } from '../components/Avatar'
-import { StampMark, stampDate } from '../components/StampMark'
+import { StampMark, stampDate, stampLook } from '../components/StampMark'
 import { useBackend } from '../lib/useBackend'
 import { useNav } from '../lib/nav'
 import { CATEGORY_LABEL, kmFromHilton, placeById, type Category } from '../data/places'
@@ -117,8 +117,8 @@ export function Season() {
         {stamps.length > 0 && (
           <div className="season-stamps">
             {stamps.slice(-6).map((x, k) => {
-              const p = placeById(x.id)!, d = districtOf(p)
-              return <StampMark key={x.id} name={p.name} ring={d.name} date={stampDate(x.at)} color={d.color} ink={d.ink} size="7rem" rot={[-8, 5, -3, 9, -6, 4][k % 6]} />
+              const p = placeById(x.id)!
+              return <StampMark key={x.id} {...stampLook(p)} date={stampDate(x.at)} size="7rem" rot={[-8, 5, -3, 9, -6, 4][k % 6]} />
             })}
           </div>
         )}
@@ -130,7 +130,6 @@ export function Season() {
         <Icon n="cal" s={26} />
         <div className="col gap-2">
           <b>Итоги года соберём 31 декабря</b>
-          <span className="muted">Все штампы, районы и люди, с которыми вы встречались, на одной карте</span>
         </div>
       </section>
     </div>

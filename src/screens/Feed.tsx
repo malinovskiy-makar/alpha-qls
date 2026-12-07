@@ -380,7 +380,6 @@ function RateSheet({ p, onRate, onClose }: { p: Place; onRate: (n: number) => vo
           <Photo p={p} className="thumb l sticker-frame" />
           <div className="col gap-6">
             <h2 className="h2">Как вам «{p.name}»?</h2>
-            <span className="muted">Оценка останется у вас и подстроит ленту</span>
           </div>
         </div>
         <div className="rate-row" onMouseLeave={() => setHover(0)}>

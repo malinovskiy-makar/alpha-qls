@@ -140,7 +140,7 @@ export function Plan({ id }: { id: string }) {
               <h2 className="big-sticker">Решено!</h2>
               <Photo p={p} className="result-photo sticker-frame" />
               <p className="t-28">{p.name}, {agreed.title.toLowerCase()}, {agreed.time.split('–')[0]}</p>
-              <p className="muted l center">После похода приложите телефон к NFC-метке на входе, и в паспорте района появится штамп.</p>
+              <p className="muted l center">После похода штамп ляжет в паспорт</p>
               <div className="grid-2 w-460">
                 <button className={`btn ${inCal ? 'want-on' : 'red'}`} onClick={() => {
                   // В приложении на iPad файл .ics открыть нельзя: показываем, что событие записано. В браузере ещё и скачиваем его

@@ -1,4 +1,6 @@
 import { useId } from 'react'
+import { FINAL_STAMP, type Place } from '../data/places'
+import { districtOf } from '../data/districts'
 
 // Круглый штамп паспорта: кольцо с текстом по кругу, название места в центре и дата.
 // Рисуется SVG, поэтому одинаково чёткий и в ячейке паспорта, и на большой 3D-медали.
@@ -53,4 +55,11 @@ function splitName(name: string): string[] {
 
 export function stampDate(at: number) {
   return new Date(at).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }).replace('.', '')
+}
+
+/** Как выглядит штамп места: цвет района, у штампа финала — красный Альфы */
+export function stampLook(p: Place) {
+  if (p.id === FINAL_STAMP.id) return { name: 'Финал Cup Moscow', ring: 'Changellenge Cup Moscow 2026', color: 'var(--red)', ink: '#FFFFFF' }
+  const d = districtOf(p)
+  return { name: p.name, ring: d.name, color: d.color, ink: d.ink }
 }

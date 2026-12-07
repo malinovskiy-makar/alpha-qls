@@ -89,7 +89,7 @@ export function GroupStart({ id }: { id: string }) {
           <Choice title="Насколько далеко готовы ехать" opts={NEAR} val={test.near} set={(near) => setTest({ ...test, near })} />
           <div className="col gap-12">
             <span className="caps muted">Куда компания точно не пойдёт</span>
-            <span className="muted">Вычеркните то, что вам точно не подходит. Это стоп-лист, а не пожелания: таких мест не будет среди 20 карточек.</span>
+            <span className="muted">Стоп-лист: вычеркнутого не будет среди 20 карточек</span>
             <div className="chips-wrap">
               {(Object.keys(CATEGORY_LABEL) as Category[]).filter((k) => k !== 'other').map((k) => {
                 const on = test.no.includes(k)
@@ -153,7 +153,7 @@ function GroupDeck({ deck, onDone }: { deck: Place[]; onDone: (yes: string[]) =>
     <div className="gdeck">
       <div className="row between center-y">
         <h1 className="h1">{i + 1} из {deck.length}</h1>
-        <span className="muted">Друзья свайпают те же карточки у себя. Их ответы скрыты до итога</span>
+        <span className="muted">Ответы друзей скрыты до итога</span>
       </div>
       <div className="gstage">
         {deck[i + 1] && <div className="gcard under"><Photo p={deck[i + 1]} className="cover" eager /></div>}
@@ -189,7 +189,7 @@ function Waiting({ members, onDone }: { members: { id: string; name: string; col
   return (
     <div className="col gap-24 wait">
       <h1 className="display-l">Ждём остальных</h1>
-      <p className="muted l">Итог откроется, когда ответят все. Если кто-то молчит, через 2 часа покажем итог без него.</p>
+      <p className="muted l">Итог откроется, когда ответят все</p>
       <div className="wait-grid">
         <div className="waiter done"><Avatar u={{ name: 'Я', color: '#F2F3F5' }} size={72} ring="var(--s1)" /><b>Вы</b><span>Готово</span></div>
         {members.map((m, i) => (

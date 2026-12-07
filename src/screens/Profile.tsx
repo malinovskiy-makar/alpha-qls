@@ -3,17 +3,16 @@ import { AnimatePresence, motion } from 'motion/react'
 import { Icon } from '../components/Icon'
 import { Avatar } from '../components/Avatar'
 import { Sticker } from '../components/Sticker'
-import { Photo } from '../components/Photo'
 import { AvatarSheet } from '../components/AvatarSheet'
-import { StampMark, stampDate } from '../components/StampMark'
+import { StampMark, stampDate, stampLook } from '../components/StampMark'
 import { TaskRow, XpBar } from '../components/Pass'
 import { useBackend } from '../lib/useBackend'
 import { useNav } from '../lib/nav'
+import { setZoomFrom } from '../lib/zoom'
 import { CATEGORY_LABEL, placeById, type Category } from '../data/places'
-import { activeDistricts, districtOf, districtPlaces, type District } from '../data/districts'
+import { activeDistricts, districtOf } from '../data/districts'
 import { DistrictMap } from '../components/DistrictMap'
 import { REWARDS, SEASON, TASKS, daysLeft, levelOf } from '../data/pass'
-import type { Stamp } from '../lib/backend'
 import { plural } from './Feed'
 
 export function Profile() {
@@ -82,9 +81,8 @@ export function Profile() {
 
       <section className="passport">
         <div className="pp-head">
-          <span className="pp-kicker"><Icon n="nfc" s={18} /> NFC-штампы</span>
           <h2 className="pp-title">Паспорт знатока города</h2>
-          <p className="pp-text">Приложите телефон к NFC-метке на входе, и в паспорт ляжет штамп района. Соберите районы Москвы и станьте в них своим.</p>
+          <p className="pp-text">Штамп района ставится сам: приложите телефон к NFC-метке на входе или оплатите картой Альфы в месте из приложения. Соберите районы Москвы и станьте в них своим.</p>
           <div className="pp-stats">
             <span><b>{s.stamps}</b> {plural(s.stamps, 'штамп', 'штампа', 'штампов')}</span>
             <span><b>{s.districts}</b> из {dists.length} районов</span>
@@ -93,19 +91,21 @@ export function Profile() {
         </div>
         <div className="stamp-strip">
           {stamps.length ? [...stamps].reverse().slice(0, 5).map((x, i) => {
-            const p = placeById(x.id)!, d = districtOf(p)
+            const p = placeById(x.id)!
             return (
               <motion.button key={x.id} className="strip-stamp" onClick={() => nav.push({ kind: 'place', id: p.id })}
                 initial={{ scale: 0.6, opacity: 0, rotate: -20 }} animate={{ scale: 1, opacity: 1, rotate: [-9, 6, -4, 8, -6][i] }} transition={{ type: 'spring', bounce: 0.5, delay: i * 0.06 }}>
-                <StampMark name={p.name} ring={d.name} date={stampDate(x.at)} color={d.color} ink={d.ink} size="8rem" />
+                <StampMark {...stampLook(p)} date={stampDate(x.at)} size="8rem" />
               </motion.button>
             )
-          }) : Array.from({ length: 4 }, (_, i) => <span key={i} className="stamp-slot">{i === 0 ? 'Первый штамп ждёт' : ''}</span>)}
+          }) : Array.from({ length: 4 }, (_, i) => <span key={i} className="stamp-slot" />)}
         </div>
-        <button className="pp-map" onClick={() => nav.push({ kind: 'districts' })}>
+        <motion.button className="pp-map" aria-label="Открыть карту районов Москвы" whileTap={{ scale: 0.98 }}
+          onClick={(e) => { setZoomFrom(e.currentTarget.querySelector('.dmap')!.getBoundingClientRect()); nav.push({ kind: 'districts' }) }}>
           <DistrictMap counts={counts} labels={false} />
-          <span className="pp-map-cta"><Icon n="map" s={20} /> Карта районов Москвы <Icon n="chev" s={18} /></span>
-        </button>
+          <span className="pp-map-sheen" aria-hidden="true" />
+          <span className="pp-map-open" aria-hidden="true"><Icon n="expand" s={22} w={2.4} /></span>
+        </motion.button>
       </section>
 
       <section className="col gap-16">
@@ -143,39 +143,6 @@ export function Profile() {
         {avaSheet && <AvatarSheet key="ava" photo={b.avatar()} onSave={(u) => { b.setAvatar(u); nav.toast(u ? 'Фото обновлено' : 'Фото удалено') }} onClose={() => setAvaSheet(false)} />}
       </AnimatePresence>
     </div>
-  )
-}
-
-export function DistrictSheet({ d, mine, onClose }: { d: District; mine: Stamp[]; onClose: () => void }) {
-  const nav = useNav()
-  const got = new Map(mine.map((x) => [x.id, x]))
-  const list = districtPlaces(d.id)
-  const places = [...list.filter((p) => got.has(p.id)), ...list.filter((p) => !got.has(p.id))].slice(0, 9)
-  const left = Math.max(0, d.goal - mine.length)
-  return (
-    <motion.div className="sheet-backdrop" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-      <motion.section className="sheet district-sheet" role="dialog" aria-label={d.name} onClick={(e) => e.stopPropagation()}
-        initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', bounce: 0.1, visualDuration: 0.35 }}>
-        <i className="sheet-handle" aria-hidden="true" />
-        <div className="col gap-6">
-          <h2 className="h2">{d.name}</h2>
-          <span className="muted">{left ? `Ещё ${left} ${plural(left, 'штамп', 'штампа', 'штампов')} до титула «Свой ${d.inName}»` : `Титул «Свой ${d.inName}» ваш`}</span>
-        </div>
-        <div className="dist-places">
-          {places.map((p) => {
-            const st = got.get(p.id)
-            return (
-              <button key={p.id} className={`dist-place ${st ? 'on' : ''}`} onClick={() => { onClose(); nav.push({ kind: 'place', id: p.id }) }}>
-                {st ? <StampMark name={p.name} ring={d.name} date={stampDate(st.at)} color={d.color} ink={d.ink} size="5.5rem" rot={-6} />
-                  : <span className="dist-empty"><Photo p={p} className="dist-photo" /></span>}
-                <b className="ellipsis2">{p.name}</b>
-                <span className="muted s">{st ? (st.how === 'nfc' ? 'Метка на входе' : 'Оплата картой') : p.partner ? 'Партнёр, метка NFC' : 'Оплата картой Альфы'}</span>
-              </button>
-            )
-          })}
-        </div>
-      </motion.section>
-    </motion.div>
   )
 }
 

@@ -70,8 +70,8 @@ export default function App() {
           {tab === 'profile' && <Profile />}
           <AnimatePresence>
             {top && (
-              <motion.div key={stack.length + top.kind + ('id' in top ? top.id : '')} className="page"
-                initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }}
+              <motion.div key={stack.length + top.kind + ('id' in top ? top.id : '')} className={`page${top.kind === 'districts' ? ' zoom' : ''}`}
+                {...(top.kind === 'districts' ? { initial: { x: 0 }, animate: { x: 0 }, exit: { opacity: 0 } } : { initial: { x: '100%' }, animate: { x: 0 }, exit: { x: '100%' } })}
                 transition={{ type: 'spring', bounce: 0, visualDuration: 0.32 }}
                 drag="x" dragControls={edge} dragListener={false} dragConstraints={{ left: 0, right: 0 }}
                 dragElastic={{ left: 0, right: 1 }} dragSnapToOrigin

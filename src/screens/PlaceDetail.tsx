@@ -71,7 +71,6 @@ export function PlaceDetail({ id }: { id: string }) {
           </div>
           <div className="col gap-2 grow">
             <b className="t-20">Совпадение с вашим вкусом</b>
-            <span className="muted">Считаем по свайпам и оценкам похожих мест</span>
           </div>
         </div>
 

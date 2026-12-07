@@ -69,7 +69,7 @@ export function Likes() {
       {wants.length === 0 && f !== 'visited' ? (
         <div className="empty inline">
           <Sticker bg="var(--lilac)" size="l" rot={-3}>Пока пусто</Sticker>
-          <p className="muted">Свайпните вправо в ленте, и место появится здесь. Если друг хочет туда же, будет мэтч.</p>
+          <p className="muted">Здесь появятся ваши «хочу»</p>
           <button className="btn light" onClick={() => nav.setTab('feed')}>В ленту</button>
         </div>
       ) : list.length === 0 ? (

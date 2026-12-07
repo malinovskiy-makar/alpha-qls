@@ -130,7 +130,7 @@ function InviteSheet({ onClose }: { onClose: () => void }) {
           <div className="qr" dangerouslySetInnerHTML={{ __html: svg }} />
           <div className="col gap-12 grow">
             <b className="t-20">Пусть друг наведёт камеру</b>
-            <span className="muted">Откроется Альфа Мэтч, и вы сразу окажетесь друзьями. Лайки друг друга увидите только при совпадении.</span>
+            <span className="muted">Лайки друг друга видны только при совпадении</span>
             <div className="grid-2">
               <button className="btn light s" onClick={copy}><Icon n="link" s={18} /> Скопировать</button>
               <button className="btn ghost s" onClick={share}><Icon n="share" s={18} /> Поделиться</button>
